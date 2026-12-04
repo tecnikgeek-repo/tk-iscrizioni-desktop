@@ -1691,7 +1691,7 @@ class MainWindow(QMainWindow):
                                               "le email non vengono mai toccate.")],
             url_sorgente=URL_SORGENTE, cartella_licenze=cartella_licenze(),
             su_aggiornamenti=lambda: self.check_updates(True),
-            su_icona_desktop=self._icona_desktop if IS_WIN else None, parent=self).exec()
+            su_icona_desktop=self._icona_desktop if IS_WIN else None, altrove=("C'è anche per Android e iPhone", "https://pietrodefilippis.it/app/"), parent=self).exec()
 
     def _icona_desktop(self):
         try:
