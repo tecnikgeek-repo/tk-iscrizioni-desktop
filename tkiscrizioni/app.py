@@ -193,40 +193,9 @@ def ic(name, color="#ffffff", size=20):
 
 
 def render_icon(size=64):
-    img = QImage(size, size, QImage.Format.Format_ARGB32)
-    img.fill(Qt.GlobalColor.transparent)
-    p = QPainter(img)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    g = QLinearGradient(0, 0, size, size)
-    g.setColorAt(0, QColor("#1e293b"))
-    g.setColorAt(1, QColor(NAVY))
-    p.setBrush(QBrush(g))
-    p.drawRoundedRect(0, 0, size, size, size * 0.24, size * 0.24)
-    # busta
-    p.setBrush(QColor("#ffffff"))
-    p.drawRoundedRect(QRectF(size * .15, size * .26, size * .62, size * .44), size * .06, size * .06)
-    pen = QPen(QColor(NAVY), max(1.5, size * .045))
-    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    p.setPen(pen)
-    path = QPainterPath(QPointF(size * .19, size * .31))
-    path.lineTo(QPointF(size * .46, size * .51))
-    path.lineTo(QPointF(size * .73, size * .31))
-    p.drawPath(path)
-    # bollino viola con la spunta
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(ACCENT_2))
-    p.drawEllipse(QPointF(size * .74, size * .72), size * .17, size * .17)
-    pen = QPen(QColor("#ffffff"), max(1.5, size * .05))
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    p.setPen(pen)
-    path = QPainterPath(QPointF(size * .66, size * .72))
-    path.lineTo(QPointF(size * .72, size * .78))
-    path.lineTo(QPointF(size * .83, size * .66))
-    p.drawPath(path)
-    p.end()
-    return QPixmap.fromImage(img)
+    """L'icona del programma (QPixmap)."""
+    from tkiscrizioni.icona_app import immagine
+    return QPixmap.fromImage(immagine(size))
 
 
 def shadow(widget, blur=30, dy=6, alpha=45):

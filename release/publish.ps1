@@ -118,12 +118,12 @@ $manifestFile = Join-Path $env:TEMP 'tk-iscrizioni.json'
 [IO.File]::WriteAllText($manifestFile, ($manifest | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
 # firma del manifest (dopo l'ultima modifica, prima dell'upload): il programma rifiuta gli aggiornamenti non firmati.
 # Lo slug è il nome del file del manifest (updater.SLUG)
-python -I "C:\Users\TecnikGeek\Dropbox\CLAUDE\tk-software\librerie\firma_aggiornamenti.py" firma --slug tk-iscrizioni $manifestFile
+python -I "$env:USERPROFILE\Dropbox\CLAUDE\tk-software\librerie\firma_aggiornamenti.py" firma --slug tk-iscrizioni $manifestFile
 if ($LASTEXITCODE -ne 0) { throw 'Firma del manifest non riuscita: niente pubblicazione' }
 
 # --- upload: prima i file, per ultimo il manifest
 Write-Host "   caricamento sul server"
-ssh -F $sshConfig pietrodefilippis "mkdir -p ~/$remoteDir/old"
+ssh -n -F $sshConfig pietrodefilippis "mkdir -p ~/$remoteDir/old"
 # il portatile NON va sul server (niente download pubblico, Pietro 2026-10-11): solo Dropbox
 $uploads = @($assets | ForEach-Object { $_.file })
 foreach ($f in $uploads) {
@@ -136,7 +136,7 @@ $remote = @'
 cd ~/__DIR__ && rm -f old/* && for f in tk-iscrizioni-*; do keep=0; for k in __NAMES__; do [ "$f" = "$k" ] && keep=1; done; [ $keep = 1 ] || mv -f "$f" old/; done && mv -f ~/public_html/updates/tk-iscrizioni.json.new ~/public_html/updates/tk-iscrizioni.json && ls ~/__DIR__
 '@
 $remote = $remote.Replace('__DIR__', $remoteDir).Replace('__NAMES__', $names).Trim()
-ssh -F $sshConfig pietrodefilippis $remote
+ssh -n -F $sshConfig pietrodefilippis $remote
 if ($LASTEXITCODE -ne 0) { throw 'Attivazione del manifest sul server fallita' }
 
 # --- verifica pubblica
