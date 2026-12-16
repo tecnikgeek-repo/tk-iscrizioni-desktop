@@ -2,6 +2,7 @@
 import csv
 import html
 import json
+import datetime
 import os
 import sys
 import time
@@ -53,35 +54,35 @@ STATUS = {"": ("", ""), "tenere": ("Da tenere", GREEN), "cancellare": ("Da cance
           "fatto": ("Account cancellato", GRAY_500), "disiscritto": ("Richiesta inviata", GRAY_500)}
 
 STYLE = f"""
-QMainWindow {{ background:#e9edf4; }}
+QMainWindow {{ background:#f4f5f7; }}
 QWidget {{ font-size:13px; color:{NAVY}; }}
 QWidget#canvas {{ background:transparent; }}
 QScrollArea {{ background:transparent; border:0; }}
-QFrame#header {{ background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 {NAVY},stop:1 #1b2a4a); border-radius:16px; }}
+QFrame#header {{ background:{NAVY}; border-radius:16px; }}
 QFrame#card {{ background:#ffffff; border-radius:16px; }}
-QFrame#tile {{ background:#ffffff; border-radius:14px; }}
+QFrame#riepilogo {{ background:{NAVY}; border-radius:16px; }}
 QLabel#brand {{ color:#fff; font-size:19px; font-weight:800; }}
 QLabel#ver {{ color:{GRAY_300}; font-size:11px; }}
 QLabel#cardtitle {{ color:{NAVY}; font-size:12px; font-weight:800; letter-spacing:1.5px; }}
 QLabel#hint {{ color:{GRAY_500}; font-size:12px; }}
 QLabel#field {{ color:{GRAY_500}; font-size:11px; font-weight:700; }}
 QLabel#icobox {{ background:{ACCENT_L}; border-radius:10px; }}
-QLabel#tilenum {{ font-size:26px; font-weight:800; color:{NAVY}; }}
-QLabel#tilelab {{ font-size:11px; font-weight:700; color:{GRAY_500}; letter-spacing:.5px; }}
+QLabel#tilenum {{ font-size:24px; font-weight:800; color:#ffffff; }}
+QLabel#tilelab {{ font-size:10px; font-weight:800; color:{GRAY_400}; letter-spacing:.5px; }}
 QLabel#bigname {{ font-size:22px; font-weight:800; color:{NAVY}; }}
 QPushButton {{ background:#fff; border:1px solid {GRAY_300}; border-radius:10px; padding:0 14px; min-height:36px; color:{NAVY}; font-weight:600; }}
 QPushButton:hover {{ background:{GRAY_100}; border-color:{GRAY_400}; }}
 QPushButton:disabled {{ color:{GRAY_300}; background:{GRAY_50}; }}
 QPushButton#ghost {{ background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); color:#fff; }}
 QPushButton#ghost:hover {{ background:rgba(255,255,255,.18); }}
-QPushButton#accent {{ background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 {ACCENT_2},stop:1 {ACCENT_D}); border:0; color:#fff; font-weight:800; padding:0 18px; }}
-QPushButton#accent:hover {{ background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #a78bfa,stop:1 {ACCENT}); }}
+QPushButton#accent {{ background:{ACCENT}; border:0; color:#fff; font-weight:800; padding:0 18px; }}
+QPushButton#accent:hover {{ background:{ACCENT_D}; }}
 QPushButton#accent:disabled {{ background:{GRAY_300}; color:#fff; }}
 QPushButton#mini {{ min-width:32px; max-width:32px; min-height:32px; padding:0; border-radius:9px; }}
-QPushButton#chip {{ background:{GRAY_100}; border:1px solid {GRAY_200}; border-radius:15px; min-height:30px; padding:0 12px; color:{NAVY_3}; }}
+QPushButton#chip {{ background:{GRAY_100}; border:1px solid {GRAY_200}; border-radius:15px; min-height:30px; padding:0 4px; font-size:12px; color:{NAVY_3}; }}
 QPushButton#chip:hover {{ background:{GRAY_200}; }}
 QPushButton#chip:checked {{ background:{NAVY}; border-color:{NAVY}; color:#fff; }}
-QPushButton#seg {{ background:#fff; border:1px solid {GRAY_200}; border-radius:10px; min-height:34px; padding:0 8px; font-size:12px; }}
+QPushButton#seg {{ background:#fff; border:1px solid {GRAY_200}; border-radius:10px; min-height:34px; padding:0 3px; font-size:12px; }}
 QPushButton#seg:checked {{ background:{NAVY}; border-color:{NAVY}; color:#fff; }}
 QPushButton#link {{ background:transparent; border:0; color:{ACCENT_D}; font-weight:700; padding:0; min-height:22px; text-align:left; }}
 QPushButton#link:hover {{ text-decoration:underline; }}
@@ -89,18 +90,17 @@ QFrame#acct {{ background:{GRAY_50}; border:1px solid {GRAY_200}; border-radius:
 QLineEdit {{ background:{GRAY_50}; border:1px solid {GRAY_200}; border-radius:10px; padding:0 12px; min-height:36px; selection-background-color:{ACCENT}; }}
 QLineEdit:focus {{ background:#fff; border:1px solid {ACCENT}; }}
 QCheckBox {{ color:{NAVY_3}; spacing:8px; }}
-QTableView {{ background:#fff; border:0; gridline-color:transparent; selection-background-color:{ACCENT_L}; selection-color:{NAVY}; outline:0; alternate-background-color:{GRAY_50}; }}
+QTableView {{ background:#fff; border:0; gridline-color:transparent; selection-background-color:{ACCENT_L}; selection-color:{NAVY}; outline:0; alternate-background-color:#fff; }}
 QTableView::item {{ padding:0 8px; border-bottom:1px solid {GRAY_100}; }}
-QHeaderView::section {{ background:{NAVY}; border:0; padding:8px; color:#fff; font-size:11px; font-weight:800; }}
-QHeaderView::section:first {{ border-top-left-radius:10px; }}
-QHeaderView::section:last {{ border-top-right-radius:10px; }}
+QHeaderView {{ background:#fff; border:0; }}
+QHeaderView::section {{ background:#fff; border:0; border-bottom:2px solid {GRAY_200}; padding:8px; color:{GRAY_500}; font-size:11px; font-weight:800; }}
 QScrollBar:vertical {{ background:transparent; width:12px; margin:2px; }}
 QScrollBar::handle:vertical {{ background:{GRAY_300}; border-radius:5px; min-height:30px; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height:0; width:0; }}
 QScrollBar:horizontal {{ height:0; }}
 QStatusBar {{ background:transparent; color:{GRAY_500}; }}
 QProgressBar#scan {{ background:{GRAY_200}; border:0; border-radius:4px; max-height:8px; }}
-QProgressBar#scan::chunk {{ background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 {NAVY},stop:1 {ACCENT}); border-radius:4px; }}
+QProgressBar#scan::chunk {{ background:{ACCENT}; border-radius:4px; }}
 QToolTip {{ background:{NAVY}; color:#fff; border:0; padding:5px 8px; }}
 QDialog#tk {{ background:transparent; }}
 QFrame#tkcard {{ background:{NAVY}; border-radius:20px; border:1px solid {NAVY_3}; }}
@@ -115,7 +115,7 @@ QDialog#tk QLineEdit:focus, QDialog#tk QComboBox:focus {{ border-color:{ACCENT_2
 QDialog#tk QComboBox::drop-down {{ border:0; width:28px; }}
 QDialog#tk QComboBox QAbstractItemView {{ background:{NAVY_2}; color:#fff; selection-background-color:{ACCENT}; border:1px solid {NAVY_3}; }}
 QDialog#tk QProgressBar {{ background:{NAVY_2}; border:0; border-radius:5px; }}
-QDialog#tk QProgressBar::chunk {{ background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 {ACCENT},stop:1 #a78bfa); border-radius:5px; }}
+QDialog#tk QProgressBar::chunk {{ background:{ACCENT}; border-radius:5px; }}
 QDialog#tk QPushButton#link {{ color:#c4b5fd; }}
 """
 
@@ -234,7 +234,7 @@ class Card(QFrame):
     def __init__(self, icon_name, title):
         super().__init__()
         self.setObjectName("card")
-        shadow(self, 26, 5, 38)
+        shadow(self, 18, 2, 16)
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(18, 16, 18, 18)
         self.lay.setSpacing(10)
@@ -860,8 +860,6 @@ class ServiceModel(QAbstractTableModel):
             return r
         if role == Qt.ItemDataRole.ToolTipRole and c == 0:
             return r["domain"]
-        if role == Qt.ItemDataRole.TextAlignmentRole and c == 4:
-            return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         return None
 
 
@@ -900,10 +898,10 @@ class RowDelegate(QStyledItemDelegate):
         p.save()
         if opt.state & QStyle.StateFlag.State_Selected:
             p.fillRect(opt.rect, QColor(ACCENT_L))
-        elif idx.row() % 2:
-            p.fillRect(opt.rect, QColor(GRAY_50))
         else:
             p.fillRect(opt.rect, QColor("#ffffff"))
+        p.setPen(QColor(GRAY_100))
+        p.drawLine(opt.rect.bottomLeft(), opt.rect.bottomRight())
         rect = opt.rect.adjusted(10, 0, -6, 0)
         if c == 0:
             f = QFont(opt.font)
@@ -939,6 +937,42 @@ class RowDelegate(QStyledItemDelegate):
                 p.setPen(QColor(col))
                 p.drawText(pill, int(Qt.AlignmentFlag.AlignCenter), text.upper())
         p.restore()
+
+
+class BarreAnni(QWidget):
+    """Grafico a barre piccolo sulla fascia scura: quante iscrizioni per anno (dalla prima email di ogni servizio)."""
+
+    def __init__(self):
+        super().__init__()
+        self.voci = []
+        self.setFixedSize(190, 64)
+
+    def imposta(self, voci):
+        self.voci = voci
+        self.setAccessibleName("Iscrizioni per anno: " + ", ".join(f"{a} {n}" for a, n in voci))
+        self.setToolTip("\n".join(f"{a}: {n}" for a, n in voci))
+        self.update()
+
+    def paintEvent(self, _):
+        if not self.voci:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        f = QFont(self.font())
+        f.setPixelSize(10)
+        f.setBold(True)
+        p.setFont(f)
+        w, h, passo = self.width(), self.height(), self.width() / len(self.voci)
+        p.setPen(QColor(GRAY_400))
+        p.drawText(QRectF(0, 0, w, 13), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), "ISCRIZIONI PER ANNO")
+        massimo = max(max(n for _, n in self.voci), 1)
+        for i, (anno, n) in enumerate(self.voci):
+            alta = max(2.0, 30 * n / massimo)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(ACCENT_2 if i == len(self.voci) - 1 else "#475569" if n else NAVY_3))
+            p.drawRoundedRect(QRectF(i * passo + passo * .22, h - 14 - alta, passo * .56, alta), 2, 2)
+            p.setPen(QColor("#ffffff" if i == len(self.voci) - 1 else GRAY_400))
+            p.drawText(QRectF(i * passo, h - 12, passo, 12), int(Qt.AlignmentFlag.AlignCenter), f"{anno % 100:02d}")
 
 
 # ---------------------------------------------------------------- finestra principale
@@ -991,6 +1025,7 @@ class MainWindow(QMainWindow):
         if getattr(self, "_tile_widgets", None):
             w = self.width()
             self._disponi_tiles(5 if w >= 1250 else 3)
+            self.grafico.setVisible(w >= 1400)   # il grafico è un di più: prima i numeri
             # finestra stretta: via le colonne che il dettaglio a destra mostra già (Email, Ultima email, Iscritto dal)
             nascoste = set() if w >= 1350 else {4} if w >= 1220 else {3, 4} if w >= 1150 else {2, 3, 4}
             for c in (2, 3, 4):
@@ -1007,7 +1042,7 @@ class MainWindow(QMainWindow):
         root.setSpacing(14)
 
         header = QFrame(objectName="header")
-        shadow(header, 30, 8, 70)
+        shadow(header, 18, 2, 22)
         hl = QHBoxLayout(header)
         hl.setContentsMargins(18, 12, 18, 12)
         hl.setSpacing(8)
@@ -1059,7 +1094,7 @@ class MainWindow(QMainWindow):
         lay = QVBoxLayout(w)
         lay.addStretch(1)
         card = QFrame(objectName="card")
-        shadow(card, 30, 6, 40)
+        shadow(card, 18, 2, 16)
         card.setMaximumWidth(720)
         cl = QVBoxLayout(card)
         cl.setContentsMargins(40, 36, 40, 36)
@@ -1123,10 +1158,11 @@ class MainWindow(QMainWindow):
         w = QWidget(objectName="canvas")
         lay = QHBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(14)
+        lay.setSpacing(8)
 
         # ---- sinistra: caselle e filtri
         left = QVBoxLayout()
+        left.setContentsMargins(2, 8, 8, 10)   # spazio per le ombre
         left.setSpacing(14)
         self.acc_card = Card("mail", "Le tue caselle")
         self.acc_list = QVBoxLayout()
@@ -1175,45 +1211,50 @@ class MainWindow(QMainWindow):
         left.addStretch(1)
         lw = QWidget(objectName="canvas")
         lw.setLayout(left)
-        lw.setFixedWidth(236)  # colonne laterali strette: la finestra deve stare anche su un MacBook
+        lw.setFixedWidth(256)  # colonne laterali strette: la finestra deve stare anche su un MacBook
         ls = QScrollArea()
         ls.setWidgetResizable(True)
         ls.setFrameShape(QFrame.Shape.NoFrame)
         ls.setWidget(lw)
-        ls.setFixedWidth(248)
+        ls.setFixedWidth(264)
         lay.addWidget(ls)
 
         # ---- centro: numeri + tabella
         center = QVBoxLayout()
+        center.setContentsMargins(0, 8, 6, 10)
         center.setSpacing(14)
-        # i 5 numeri: in fila sulle finestre larghe, su due righe (3 + 2) su quelle strette (MacBook)
+        # fascia scura coi 5 numeri: in fila sulle finestre larghe, su due righe (3 + 2) su quelle strette (MacBook)
+        fascia = QFrame(objectName="riepilogo")
+        shadow(fascia, 18, 2, 22)
+        fl = QHBoxLayout(fascia)
+        fl.setContentsMargins(22, 14, 22, 14)
+        fl.setSpacing(18)
         tiles = QGridLayout()
-        tiles.setHorizontalSpacing(12)
-        tiles.setVerticalSpacing(12)
+        tiles.setHorizontalSpacing(16)
+        tiles.setVerticalSpacing(10)
         self._griglia_tiles = tiles
         self._tile_widgets = []
         self._tile_colonne = 0
         self.tiles = {}
-        for key, lab, color in (("svc", "SERVIZI TROVATI", NAVY), ("acc", "CON UN ACCOUNT", ACCENT),
-                                ("news", "NEWSLETTER", "#d97706"), ("del", "DA CANCELLARE", RED),
-                                ("mail", "EMAIL ANALIZZATE", GRAY_500)):
-            t = QFrame(objectName="tile")
-            shadow(t, 20, 4, 30)
-            t.setStyleSheet(f"QFrame#tile {{ border-left:4px solid {color}; }}")
+        for key, lab in (("svc", "SERVIZI TROVATI"), ("acc", "CON UN ACCOUNT"), ("news", "NEWSLETTER"),
+                         ("del", "DA CANCELLARE"), ("mail", "EMAIL ANALIZZATE")):
+            t = QWidget(objectName="canvas")
             tl = QVBoxLayout(t)
-            tl.setContentsMargins(16, 10, 16, 12)
+            tl.setContentsMargins(0, 0, 0, 0)
             tl.setSpacing(0)
+            etichetta = QLabel(lab, objectName="tilelab")
+            tl.addWidget(etichetta)
             num = QLabel("0", objectName="tilenum")
             tl.addWidget(num)
-            etichetta = QLabel(lab, objectName="tilelab")
-            etichetta.setWordWrap(True)  # «EMAIL ANALIZZATE» va su due righe quando la finestra è stretta
-            tl.addWidget(etichetta)
             self.tiles[key] = num
             self._tile_widgets.append(t)
         self._disponi_tiles(5)
-        center.addLayout(tiles)
+        fl.addLayout(tiles, 1)
+        self.grafico = BarreAnni()
+        fl.addWidget(self.grafico)
+        center.addWidget(fascia)
         tcard = QFrame(objectName="card")
-        shadow(tcard, 26, 5, 38)
+        shadow(tcard, 18, 2, 16)
         tl = QVBoxLayout(tcard)
         tl.setContentsMargins(12, 12, 12, 12)
         self.model = ServiceModel()
@@ -1229,13 +1270,14 @@ class MainWindow(QMainWindow):
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(48)
         self.table.setShowGrid(False)
-        self.table.setAlternatingRowColors(True)
+        self.table.setAlternatingRowColors(False)
         self.table.setWordWrap(False)
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         hh = self.table.horizontalHeader()
         hh.setHighlightSections(False)
+        hh.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for c, wdt in ((1, 130), (2, 110), (3, 110), (4, 70), (5, 150)):
+        for c, wdt in ((1, 130), (2, 122), (3, 110), (4, 70), (5, 150)):
             hh.setSectionResizeMode(c, QHeaderView.ResizeMode.Fixed)
             self.table.setColumnWidth(c, wdt)
         self.table.selectionModel().currentRowChanged.connect(lambda cur, _p: self.show_detail(cur))
@@ -1251,12 +1293,12 @@ class MainWindow(QMainWindow):
 
         # ---- destra: dettaglio
         self.detail = QFrame(objectName="card")
-        shadow(self.detail, 26, 5, 38)
+        shadow(self.detail, 18, 2, 16)
         self.detail.setMinimumWidth(246)
         self.detail.setMaximumWidth(360)
         dl = QVBoxLayout(self.detail)
-        dl.setContentsMargins(20, 20, 20, 20)
-        dl.setSpacing(10)
+        dl.setContentsMargins(20, 18, 20, 16)
+        dl.setSpacing(8)
         self.d_name = QLabel("", objectName="bigname")
         self.d_name.setWordWrap(True)
         dl.addWidget(self.d_name)
@@ -1266,7 +1308,7 @@ class MainWindow(QMainWindow):
         self.d_cat = QLabel("")
         dl.addWidget(self.d_cat)
         self.d_info = QGridLayout()
-        self.d_info.setVerticalSpacing(6)
+        self.d_info.setVerticalSpacing(3)
         self.d_vals = {}
         for i, (k, lab) in enumerate((("first", "Iscritto dal (prima email)"), ("last", "Ultima email"),
                                       ("n", "Email ricevute"), ("box", "Casella"), ("sig", "Segnali trovati"))):
@@ -1274,6 +1316,7 @@ class MainWindow(QMainWindow):
             v = QLabel("")
             v.setWordWrap(True)
             v.setStyleSheet("font-weight:600;")
+            v.setMinimumHeight(v.fontMetrics().height() + 4)   # finestra bassa: mai testo schiacciato
             self.d_info.addWidget(l, i * 2, 0)
             self.d_info.addWidget(v, i * 2 + 1, 0)
             self.d_vals[k] = v
@@ -1309,13 +1352,18 @@ class MainWindow(QMainWindow):
         rs.setWidgetResizable(True)
         rs.setFrameShape(QFrame.Shape.NoFrame)
         rs.setWidget(self.d_recent)
+        rs.viewport().setStyleSheet("background:transparent;")
+        self.d_recent.setStyleSheet("background:transparent;")
         dl.addWidget(rs, 1)
         self.d_empty = QLabel("Scegli un servizio dall'elenco per vedere i dettagli.")
         self.d_empty.setWordWrap(True)
         self.d_empty.setObjectName("hint")
         self.d_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         dl.addWidget(self.d_empty)
-        lay.addWidget(self.detail)
+        destra = QVBoxLayout()   # stessi margini delle altre colonne: le schede partono e finiscono alla stessa altezza
+        destra.setContentsMargins(0, 8, 0, 10)
+        destra.addWidget(self.detail)
+        lay.addLayout(destra)
         self.cat_chips[""].setChecked(True)
         self.st_chips[""].setChecked(True)
         self._detail_visible(False)
@@ -1338,6 +1386,13 @@ class MainWindow(QMainWindow):
         self.tiles["acc"].setText(str(sum(r["cat"] in ("account", "social") for r in real)))
         self.tiles["news"].setText(str(sum(r["cat"] == "newsletter" or r["lst"] > 0 for r in real)))
         self.tiles["del"].setText(str(sum(r["status"] == "cancellare" for r in real)))
+        anno = datetime.date.today().year
+        conta = {}
+        for r in real:
+            if r["first"]:
+                a = datetime.date.fromtimestamp(r["first"]).year
+                conta[a] = conta.get(a, 0) + 1
+        self.grafico.imposta([(a, conta.get(a, 0)) for a in range(anno - 7, anno + 1)])
         self.tiles["mail"].setText(f"{self.store.total_messages():,}".replace(",", "."))
         for k, b in self.cat_chips.items():
             n = len(real) if k == "" else sum(r["cat"] == k for r in rows)
@@ -1350,11 +1405,11 @@ class MainWindow(QMainWindow):
 
     def _account_row(self, a):
         f = QFrame(objectName="acct")
-        l = QHBoxLayout(f)
-        l.setContentsMargins(12, 8, 8, 8)
-        col = QVBoxLayout()
-        col.setSpacing(1)
-        e = QLabel(a["email"])
+        col = QVBoxLayout(f)
+        col.setContentsMargins(12, 8, 8, 8)
+        col.setSpacing(2)
+        l = QHBoxLayout()
+        e = QLabel(a["email"].replace("@", "\u200b@"))   # se è lungo va a capo prima della chiocciola, mai tagliato
         e.setStyleSheet("font-weight:700;")
         e.setToolTip(f"{a['host']}:{a['port']}")
         col.addWidget(e)
@@ -1370,8 +1425,8 @@ class MainWindow(QMainWindow):
             s = QLabel("Non ancora analizzata")
             s.setObjectName("hint")
         e.setWordWrap(True)
-        col.addWidget(s)
-        l.addLayout(col, 1)
+        l.addWidget(s, 1)
+        col.addLayout(l)
         l.addWidget(mini_btn("refresh", "Analizza questa casella", lambda: self.start_scan([a])))
         l.addWidget(mini_btn("trash", "Togli la casella (cancella anche le sue credenziali)",
                              lambda: self.act_remove(a), RED))
@@ -1432,9 +1487,9 @@ class MainWindow(QMainWindow):
         self.d_name.setText(r["name"])
         self.d_dom.setText(r["domain"])
         col = CAT_COLORS[r["cat"]]
-        self.d_cat.setText(f"<span style='background:{col}; color:#fff; font-weight:800; font-size:11px;'>"
-                           f"&nbsp;&nbsp;{classify.CATEGORIES[r['cat']][0].upper()}&nbsp;&nbsp;</span>"
-                           f"&nbsp; <span style='color:{GRAY_500};'>{html.escape(classify.CATEGORIES[r['cat']][1])}</span>")
+        self.d_cat.setText(f"<span style='color:{col}; font-weight:800; font-size:11px;'>"
+                           f"{classify.CATEGORIES[r['cat']][0].upper()}</span>"
+                           f"<br><span style='color:{GRAY_500};'>{html.escape(classify.CATEGORIES[r['cat']][1])}</span>")
         self.d_cat.setWordWrap(True)
         self.d_vals["first"].setText(fmt_date(r["first"]))
         self.d_vals["last"].setText(fmt_date(r["last"]))
