@@ -8,7 +8,7 @@ Dal 2026-10-25 i software TK sono software libero (AGPL-3.0) con TUTTE le funzio
 niente chiavi, niente Free/Pro. La donazione è libera e non sblocca nulla.
 
 Uso:
-    from tkpdf.tk_licenza import Licenza
+    from tkiscrizioni.tk_licenza import Licenza
     lic = Licenza("tk-pdf", VERSION, cartella_dati)
     lic.avvia()                    # in sottofondo: segnale del giorno, SOLO se l'utente ha detto sì
     lic.sbloccato()                # sempre vero (resta per il codice che lo chiede ancora)
@@ -33,6 +33,8 @@ import urllib.request
 import uuid
 from datetime import datetime, timezone
 
+from tkiscrizioni.lingua import LINGUA, PAYPAL
+
 SERVER = "https://pietrodefilippis.it/wp-json/tk-license/v1"
 # codice anonimo che l'updater aggiunge alla richiesta del manifest: un'installazione conta una volta sola anche
 # se cambia rete. Lo imposta Licenza all'avvio ("" finché non c'è: allora il server conta per indirizzo)
@@ -45,11 +47,11 @@ TIMEOUT = 10
 DONAZIONE = "https://pietrodefilippis.it/donazione/"
 
 
-def url_italiano(url: str) -> str:
-    """La pagina di donazione di PayPal si apre in inglese se il link non dice la lingua: la aggiunge
+def url_lingua(url: str) -> str:
+    """La pagina di donazione di PayPal si apre in inglese se il link non dice la lingua: aggiunge quella del programma
     (anche ai link vecchi rimasti nella memoria del programma)."""
     if "paypal.com/donate" in url and "locale.x=" not in url:
-        url += ("&" if "?" in url else "?") + "locale.x=it_IT"
+        url += ("&" if "?" in url else "?") + "locale.x=" + PAYPAL[LINGUA]
     return url
 
 
@@ -219,7 +221,7 @@ class Licenza:
             try:
                 return json.loads(e.read().decode("utf-8"))
             except Exception:
-                return {"success": False, "message": f"Errore del server ({e.code})."}
+                return {"success": False, "message": "Il server delle licenze non risponde: riprova più tardi."}
 
     # -- firma
     def _valida(self, chiave, dati):

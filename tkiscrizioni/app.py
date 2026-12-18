@@ -24,6 +24,9 @@ from tkiscrizioni import (
     APP_TITLE, URL_SORGENTE, VERSION, classify, disiscrizione, mailscan,
     msoauth, pro, providers, updater, vault,
 )
+from tkiscrizioni import lingua
+from tkiscrizioni.lingua import T, migliaia
+from tkiscrizioni.ms_store import da_store
 from tkiscrizioni.store import Store
 from tkiscrizioni.tk_licenza_qt import dentro_lo_schermo
 from tkiscrizioni.util import (
@@ -254,7 +257,7 @@ class Card(QFrame):
 def fmt_date(ts, with_time=False):
     if not ts:
         return "—"
-    return time.strftime("%d/%m/%Y %H:%M" if with_time else "%d/%m/%Y", time.localtime(ts))
+    return lingua.data(time.localtime(ts), with_time)
 
 
 def open_url(url):
@@ -267,8 +270,17 @@ def _salva_password(dialog, email, segreto):
         vault.set_secret(email, segreto)
         return True
     except (OSError, ValueError) as exc:
-        dialog._fail(f"Non riesco a salvare la password nel {VAULT_NAME}: {exc}")
+        dialog._fail(f"Non riesco a salvare la password nel {nome_portachiavi()}: {exc}")
         return False
+
+
+def nome_portachiavi():
+    """Dove stanno le password, per i testi dell'interfaccia."""
+    if IS_WIN:
+        return T("Gestione credenziali di Windows")
+    if sys.platform == "darwin":
+        return T("Portachiavi del Mac")
+    return VAULT_NAME
 
 
 def cella_csv(valore):
@@ -481,6 +493,10 @@ BENVENUTO_RIGHE = (
     "nessuna email viene aperta, segnata come letta, spostata o cancellata.",
     "<b>Sul computer</b> restano l'archivio di mittenti, oggetti e date delle email lette (archivio.db, nella "
     "cartella dei dati) e le password delle caselle, cifrate.",
+    # versione dello Store: gli aggiornamenti li fa il Microsoft Store, il programma non li chiede al sito
+    "<b>In rete:</b> il tuo fornitore di posta; pietrodefilippis.it per la configurazione dell'accesso a "
+    "Outlook e per le statistiche (solo col sì qui sotto); i siti dei mittenti solo quando premi "
+    "«Disiscriviti». Email e password non passano da altri server." if da_store() else
     "<b>In rete:</b> il tuo fornitore di posta; pietrodefilippis.it per aggiornamenti, configurazione "
     "dell'accesso a Outlook e statistiche (solo col sì qui sotto); i siti dei mittenti solo quando premi "
     "«Disiscriviti». Email e password non passano da altri server.",
@@ -583,7 +599,7 @@ class ScanThread(QThread):
                 report.append((acc["email"], None, 0))
                 break
             except mailscan.AuthError as e:
-                msg = "accesso rifiutato: " + str(e)
+                msg = T("accesso rifiutato: {0}", e)
                 self.store.set_scan(acc["id"], acc.get("last_scan") or 0, msg)
                 report.append((acc["email"], False, msg))
             except Exception as e:
@@ -779,7 +795,7 @@ class AccountDialog(TkDialog):
         def ko(msg):
             if key in ("gmail", "yahoo", "icloud") and "rifiut" not in msg.lower():
                 msg += "\nServe la password per le app, non quella con cui entri nel sito."
-            self._fail("Non riesco a entrare: " + msg)
+            self._fail(T("Non riesco a entrare: {0}", msg))
 
         self.worker = Worker(work, self)
         self.worker.done.connect(ok)
@@ -815,7 +831,7 @@ class AccountDialog(TkDialog):
                 self._fail("Le caselle Outlook e Hotmail arrivano con un prossimo aggiornamento: "
                            "stiamo completando la registrazione presso Microsoft.")
             else:
-                self._fail("Accesso a Microsoft non riuscito: " + msg)
+                self._fail(T("Accesso a Microsoft non riuscito: {0}", msg))
 
         self.worker = Worker(work, self)
         self.worker.done.connect(ok)
@@ -949,7 +965,7 @@ class BarreAnni(QWidget):
 
     def imposta(self, voci):
         self.voci = voci
-        self.setAccessibleName("Iscrizioni per anno: " + ", ".join(f"{a} {n}" for a, n in voci))
+        self.setAccessibleName(T("Iscrizioni per anno: {0}", ", ".join(f"{a} {n}" for a, n in voci)))
         self.setToolTip("\n".join(f"{a}: {n}" for a, n in voci))
         self.update()
 
@@ -999,7 +1015,8 @@ class MainWindow(QMainWindow):
     def avvia_rete(self):
         """Dopo il benvenuto (mai prima della risposta dell'utente): controllo aggiornamenti e, solo col
         consenso, il segnale giornaliero delle statistiche."""
-        QTimer.singleShot(2500, lambda: self.check_updates(False))
+        if not da_store():  # nella versione dello Store gli aggiornamenti li fa il Microsoft Store
+            QTimer.singleShot(2500, lambda: self.check_updates(False))
         QTimer.singleShot(6000, self._avvia_licenza)
 
     def _avvia_licenza(self):
@@ -1064,7 +1081,8 @@ class MainWindow(QMainWindow):
                                  "Legge le email nuove di tutte le caselle")
         hl.addWidget(self.scan_btn)
         hl.addWidget(text_btn("export", "Esporta", self.act_export, tip="Salva l'elenco in un file per fogli di calcolo"))
-        hl.addWidget(text_btn("info", "", self.act_about, tip="Informazioni e aggiornamenti"))
+        hl.addWidget(text_btn("globe", "", self.act_language, tip="Lingua"))
+        hl.addWidget(text_btn("info", "", self.act_about, tip="Informazioni" if da_store() else "Informazioni e aggiornamenti"))
         root.addWidget(header)
 
         self.stack = QStackedWidget()
@@ -1393,10 +1411,11 @@ class MainWindow(QMainWindow):
                 a = datetime.date.fromtimestamp(r["first"]).year
                 conta[a] = conta.get(a, 0) + 1
         self.grafico.imposta([(a, conta.get(a, 0)) for a in range(anno - 7, anno + 1)])
-        self.tiles["mail"].setText(f"{self.store.total_messages():,}".replace(",", "."))
+        self.tiles["mail"].setText(migliaia(self.store.total_messages()))
         for k, b in self.cat_chips.items():
             n = len(real) if k == "" else sum(r["cat"] == k for r in rows)
-            b.setText(f"{'Tutti' if k == '' else classify.CATEGORIES[k][0]}  {n}")
+            nome = T("Tutti") if k == "" else classify.CATEGORIES[k][0]
+            b.setText(f"{nome}  {n}")
         self._update_count()
         if keep:
             self.select_domain(keep)
@@ -1414,11 +1433,11 @@ class MainWindow(QMainWindow):
         e.setToolTip(f"{a['host']}:{a['port']}")
         col.addWidget(e)
         if a["last_error"]:
-            s = QLabel("Errore: " + a["last_error"])
+            s = QLabel(T("Errore: {0}", a["last_error"]))
             s.setStyleSheet(f"color:{RED}; font-size:11px;")
             s.setWordWrap(True)
         elif a["last_scan"]:
-            s = QLabel(f"{a['n']:,} email · {fmt_date(a['last_scan'], True)}".replace(",", "."))
+            s = QLabel(T("{0} email · {1}", migliaia(a["n"]), fmt_date(a["last_scan"], True)))
             s.setObjectName("hint")
             s.setWordWrap(True)
         else:
@@ -1517,9 +1536,10 @@ class MainWindow(QMainWindow):
         self.note.setText(r["note"])
         lines = []
         for m in self.store.recent(r["domain"]):
+            oggetto = m["subject"] or T("(senza oggetto)")
             lines.append(f"<div style='margin-bottom:8px'><span style='color:{GRAY_500}; font-size:11px'>"
                          f"{fmt_date(m['ts'])} · {html.escape(m['from_addr'])}</span><br>"
-                         f"<b>{html.escape(m['subject'] or '(senza oggetto)')}</b></div>")
+                         f"<b>{html.escape(oggetto)}</b></div>")
         self.d_recent.setText("".join(lines))
 
     # ---- azioni
@@ -1630,8 +1650,10 @@ class MainWindow(QMainWindow):
     def _avviso_link(link, r):
         """Dove porta il link, e un avviso se non è il dominio del servizio."""
         host = disiscrizione.host_di(link) or "?"
-        dove = "L'email va a un indirizzo di" if link.lower().startswith("mailto:") else "Il link porta a"
-        testo = f"{dove} «{host}»."
+        if link.lower().startswith("mailto:"):
+            testo = T("L'email va a un indirizzo di «{0}».", host)
+        else:
+            testo = T("Il link porta a «{0}».", host)
         if not classify.stesso_servizio(host, r["domain"]):
             testo += (f"\nAttenzione: non è il dominio del servizio ({r['domain']}). Spesso è la ditta che "
                       "spedisce le sue newsletter, ma se non ti convince annulla.")
@@ -1684,7 +1706,7 @@ class MainWindow(QMainWindow):
             return tk_info(self, APP_TITLE, "Non c'è niente da esportare con i filtri attuali.")
         if not path:
             path, _ = QFileDialog.getSaveFileName(self, "Esporta l'elenco",
-                                                  os.path.join(export_dir(), f"iscrizioni-{time.strftime('%Y-%m-%d')}.csv"),
+                                                  os.path.join(export_dir(), T("iscrizioni-{0}.csv", time.strftime("%Y-%m-%d"))),
                                                   "File per fogli di calcolo (*.csv)")
             if not path:
                 return
@@ -1705,6 +1727,8 @@ class MainWindow(QMainWindow):
     def ensure_shortcut(self):
         from tkiscrizioni.util import APP_ROOT
         import threading
+        if da_store():  # menu Start e icona li gestisce Windows col pacchetto
+            return
         if IS_LINUX and is_installed():
             # voce nel menu delle applicazioni con l'icona (si corregge da sola se l'AppImage è stato spostato)
             from tkiscrizioni.util import install_linux_menu
@@ -1745,8 +1769,34 @@ class MainWindow(QMainWindow):
             dati=[("I tuoi dati", data_dir(), "Caselle, password cifrate e risultati restano su questo computer: "
                                               "le email non vengono mai toccate.")],
             url_sorgente=URL_SORGENTE, cartella_licenze=cartella_licenze(),
-            su_aggiornamenti=lambda: self.check_updates(True),
-            su_icona_desktop=self._icona_desktop if IS_WIN else None, altrove=("C'è anche per Android e iPhone", "https://pietrodefilippis.it/app/"), parent=self).exec()
+            su_aggiornamenti=None if da_store() else lambda: self.check_updates(True),
+            su_icona_desktop=self._icona_desktop if IS_WIN and not da_store() else None,
+            altrove=("C'è anche per Android e iPhone", "https://pietrodefilippis.it/app/"), parent=self).exec()
+
+    def act_language(self):
+        """Menu della lingua: Automatica (quella di Windows) o una delle lingue; vale dalla prossima apertura."""
+        from PySide6.QtGui import QCursor
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        m.setStyleSheet(f"QMenu {{ background:#fff; border:1px solid {GRAY_200}; border-radius:10px; padding:6px; }}"
+                        f"QMenu::item {{ padding:7px 26px 7px 28px; border-radius:7px; color:{NAVY}; }}"
+                        f"QMenu::item:selected {{ background:{ACCENT_L}; }}"
+                        f"QMenu::indicator {{ width:14px; height:14px; left:8px; }}")
+        attuale = lingua.scelta()
+        for codice, nome in (("auto", T("Automatica")),) + lingua.LINGUE:
+            a = m.addAction(nome, lambda c=codice: self._set_language(c))
+            a.setCheckable(True)
+            a.setChecked(codice == attuale)
+        b = self.sender()
+        m.exec(b.mapToGlobal(b.rect().bottomLeft()) if isinstance(b, QWidget) else QCursor.pos())
+
+    def _set_language(self, codice):
+        if codice == lingua.scelta():
+            return
+        lingua.scegli(codice)
+        nuova = lingua.effettiva(codice)
+        # il messaggio nella lingua appena scelta, così lo capisce chi l'ha scelta
+        tk_info(self, APP_TITLE, lingua.in_lingua("La lingua cambia alla prossima apertura di tk-iscrizioni.", nuova))
 
     def _icona_desktop(self):
         try:
@@ -1930,16 +1980,30 @@ def main():
     app.setStyle("Fusion")
     from tkiscrizioni.tk_licenza_qt import stile_caselle_globale
     app.setStyleSheet(STYLE + stile_caselle_globale())
+    # dialoghi standard di Qt (pulsanti, finestra «Salva») nella lingua del programma: l'inglese è già il loro
     import PySide6
-    from PySide6.QtCore import QLibraryInfo, QTranslator
+    from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+    from tkiscrizioni.util import APP_ROOT
+    qt = "qtbase_" + {"zh": "zh_CN"}.get(lingua.LINGUA, lingua.LINGUA)
+    QLocale.setDefault(QLocale(qt[7:]))
     tr = QTranslator(app)
     for folder in (os.path.join(os.path.dirname(PySide6.__file__), "translations"),
-                   QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
-        if tr.load("qtbase_it", folder):
+                   QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath),
+                   os.path.join(APP_ROOT, "assets")):  # programma compilato per lo Store
+        if lingua.LINGUA != "en" and tr.load(qt, folder):
             app.installTranslator(tr)
             break
     if IS_WIN:
         app.setFont(QFont("Segoe UI", 10))
+    if lingua.LINGUA == "zh":
+        # cinese semplificato: senza, Windows può scegliere un carattere giapponese
+        f = app.font()
+        f.setFamilies([f.family(), "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC"])
+        app.setFont(f)
+    if "--prova-store" in argv:
+        from tkiscrizioni.prova_store import run as prova_store
+        i = argv.index("--prova-store")
+        prova_store(argv[i + 1], argv[i + 2])
     settings = Settings()
     store = Store()
     if selftest:

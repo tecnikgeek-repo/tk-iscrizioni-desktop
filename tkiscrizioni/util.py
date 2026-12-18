@@ -58,6 +58,8 @@ def data_dir():
         path = os.path.join(os.path.expanduser("~"), "Library", "Application Support", LEGACY_TITLE)
     elif IS_LINUX:
         path = tk_linux.cartella_dati(APP_TITLE)
+    elif _da_store():
+        path = dati_store()
     else:
         base = os.path.dirname(APP_ROOT) if is_installed() else APP_ROOT
         path = os.path.join(base, "Dati")
@@ -65,6 +67,28 @@ def data_dir():
         path = os.path.join(os.path.expanduser("~"), "Documents", LEGACY_TITLE)
         os.makedirs(path, exist_ok=True)
     return path
+
+
+def _da_store():
+    from tkiscrizioni.ms_store import da_store
+    return da_store()
+
+
+def dati_store():
+    """Versione del Microsoft Store: la cartella «Dati» della versione scaricata dal sito, se c'è (chi passa allo
+    Store ritrova caselle, password cifrate, archivio e note), altrimenti la stessa che userebbe quella
+    (%LOCALAPPDATA%\\Programs\\tk-iscrizioni\\Dati). Il pacchetto non virtualizza le scritture (AppxManifest.xml):
+    i file vanno davvero lì, le due versioni li condividono e la disinstallazione dallo Store non li cancella."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
+            loc = winreg.QueryValueEx(k, "InstallLocation")[0]
+        if loc and os.path.isdir(os.path.join(loc, "Dati")):
+            return os.path.join(loc, "Dati")
+    except OSError:
+        pass
+    base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+    return os.path.join(base, "Programs", APP_TITLE, "Dati")
 
 
 def log_dir():
