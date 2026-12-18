@@ -29,6 +29,11 @@ def id_app():
     return _nome("GetCurrentApplicationUserModelId")
 
 
+def famiglia():
+    """Nome della famiglia del pacchetto: è anche la sua cartella privata in %LOCALAPPDATA%\\Packages."""
+    return _nome("GetCurrentPackageFamilyName")
+
+
 def eseguibile():
     """Percorso vero del programma aperto (nel programma compilato sys.executable non è quello)."""
     import ctypes

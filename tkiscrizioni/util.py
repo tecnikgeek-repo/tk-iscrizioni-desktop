@@ -77,8 +77,8 @@ def _da_store():
 def dati_store():
     """Versione del Microsoft Store: la cartella «Dati» della versione scaricata dal sito, se c'è (chi passa allo
     Store ritrova caselle, password cifrate, archivio e note), altrimenti la stessa che userebbe quella
-    (%LOCALAPPDATA%\\Programs\\tk-iscrizioni\\Dati). Il pacchetto non virtualizza le scritture (AppxManifest.xml):
-    i file vanno davvero lì, le due versioni li condividono e la disinstallazione dallo Store non li cancella."""
+    (%LOCALAPPDATA%\\Programs\\tk-iscrizioni\\Dati). In AppData Windows lascia leggere al pacchetto i file veri e alla
+    prima modifica ne fa una copia privata: i dati della versione del sito restano intatti."""
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
@@ -89,6 +89,19 @@ def dati_store():
         pass
     base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
     return os.path.join(base, "Programs", APP_TITLE, "Dati")
+
+
+def data_dir_vera():
+    """La cartella dati da mostrare: nella versione dello Store quella privata dove Windows mette davvero i file."""
+    path = data_dir()
+    if _da_store():
+        from tkiscrizioni.ms_store import famiglia
+        locale = os.environ.get("LOCALAPPDATA") or ""
+        privata = os.path.join(locale, "Packages", famiglia(), "LocalCache", "Local", os.path.relpath(path, locale)) \
+            if locale and path.lower().startswith(locale.lower() + os.sep) else ""
+        if privata and os.path.isdir(privata):
+            return privata
+    return path
 
 
 def log_dir():

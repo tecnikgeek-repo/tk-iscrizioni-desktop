@@ -31,7 +31,7 @@ from tkiscrizioni.ms_store import da_store
 from tkiscrizioni.store import Store
 from tkiscrizioni.tk_licenza_qt import dentro_lo_schermo
 from tkiscrizioni.util import (
-    IS_LINUX, IS_WIN, VAULT_NAME, Settings, cartella_licenze, create_desktop_shortcut, data_dir, ensure_folder_shortcut, export_dir,
+    IS_LINUX, IS_WIN, VAULT_NAME, Settings, cartella_licenze, create_desktop_shortcut, data_dir_vera, ensure_folder_shortcut, export_dir,
     human_size, is_installed, log_dir,
 )
 
@@ -1808,7 +1808,7 @@ class MainWindow(QMainWindow):
         InformazioniDialog(
             pro.licenza(), APP_TITLE, VERSION, T("A cosa sei iscritto con la tua email: servizi, account, newsletter "
             "e acquisti."), render_icon(136), "#7c3aed",
-            dati=[(T("I tuoi dati"), data_dir(), T("Caselle, password cifrate e risultati restano su questo computer: "
+            dati=[(T("I tuoi dati"), data_dir_vera(), T("Caselle, password cifrate e risultati restano su questo computer: "
                                               "le email non vengono mai toccate."))],
             url_sorgente=URL_SORGENTE, cartella_licenze=cartella_licenze(),
             su_aggiornamenti=None if da_store() else lambda: self.check_updates(True),

@@ -15,7 +15,7 @@ CASELLA_STORE = "store@esempio.it"
 def run(fase, cartella):
     from tkiscrizioni import VERSION, lingua, mailscan, ms_store, msoauth, vault
     from tkiscrizioni.store import Store
-    from tkiscrizioni.util import data_dir
+    from tkiscrizioni.util import data_dir, data_dir_vera
     esito = {"fase": fase, "versione": VERSION}
 
     def prova(nome, f):
@@ -28,6 +28,7 @@ def run(fase, cartella):
     prova("id_app", ms_store.id_app)
     prova("eseguibile", ms_store.eseguibile)
     prova("cartella_dati", data_dir)
+    prova("cartella_dati_vera", data_dir_vera)
     prova("lingua", lambda: f"{lingua.LINGUA} (scelta: {lingua.scelta()})")
     prova("certificati", lambda: len(mailscan._ctx().get_ca_certs()) > 50)
     db = Store()

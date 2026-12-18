@@ -60,7 +60,7 @@ foreach ($plug in @('platforms\qwindows.dll', 'platforms\qoffscreen.dll', 'style
     }
 }
 New-Item -ItemType Directory -Force "$dps\translations" | Out-Null
-Copy-Item "$ps\translations\qtbase_it.qm" "$dps\translations\" -ErrorAction SilentlyContinue
+foreach ($l in 'it', 'fr', 'es', 'ru', 'zh_CN') { Copy-Item "$ps\translations\qtbase_$l.qm" "$dps\translations\" }  # finestre standard di Qt
 
 Robo 'tkiscrizioni' "$stage\tkiscrizioni" @('/XD', '__pycache__')
 New-Item -ItemType Directory -Force "$stage\assets" | Out-Null
