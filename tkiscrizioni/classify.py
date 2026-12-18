@@ -255,12 +255,12 @@ def category(domain, acc, sec, pur, lst, own_domains=()):
 
 
 CATEGORIES = {
-    "account": ("Account", "Ti sei registrato: c'è un account con la tua email"),
-    "social": ("Social", "Social network e community"),
-    "acquisti": ("Acquisti", "Ordini, ricevute, abbonamenti"),
-    "newsletter": ("Newsletter", "Ti mandano comunicazioni o pubblicità"),
-    "altro": ("Altro", "Ti hanno scritto, senza segni chiari di iscrizione"),
-    "persona": ("Persone", "Caselle email di persone e del tuo dominio"),
+    "account": (T("Account"), T("Ti sei registrato: c'è un account con la tua email")),
+    "social": (T("Social"), T("Social network e community")),
+    "acquisti": (T("Acquisti"), T("Ordini, ricevute, abbonamenti")),
+    "newsletter": (T("Newsletter"), T("Ti mandano comunicazioni o pubblicità")),
+    "altro": (T("Altro"), T("Ti hanno scritto, senza segni chiari di iscrizione")),
+    "persona": (T("Persone"), T("Caselle email di persone e del tuo dominio")),
 }
 
 

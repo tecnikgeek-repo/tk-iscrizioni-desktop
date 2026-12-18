@@ -9,6 +9,7 @@ import subprocess
 
 from tkiscrizioni import tk_linux
 from tkiscrizioni.util import IS_LINUX, IS_MAC, IS_WIN, data_dir
+from tkiscrizioni.lingua import T
 
 SERVICE = "tkISCRIZIONI"  # nome storico, interno: cambiarlo renderebbe illeggibili le password salvate
 # Linux (arrivato dopo il cambio di nome): voci del portachiavi con attributi service=«tk-iscrizioni»,
@@ -59,7 +60,7 @@ if IS_WIN:
         out = _Blob()
         if not ctypes.windll.crypt32.CryptProtectData(ctypes.byref(src), "tkISCRIZIONI", ctypes.byref(ent),
                                                       None, None, 0x01, ctypes.byref(out)):
-            raise OSError("cifratura non riuscita")
+            raise OSError(T("cifratura non riuscita"))
         return _out(out)
 
     def _unprotect(data):
@@ -68,7 +69,7 @@ if IS_WIN:
         out = _Blob()
         if not ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(src), None, ctypes.byref(ent),
                                                         None, None, 0x01, ctypes.byref(out)):
-            raise OSError("questa password è stata salvata su un altro computer o da un altro utente")
+            raise OSError(T("questa password è stata salvata su un altro computer o da un altro utente"))
         return _out(out)
 
 
@@ -82,7 +83,7 @@ _MAC_PARTE = 2000
 def _mac_casella(account):
     # nella riga di «security -i» la casella va senza virgolette: niente spazi, virgolette o barre
     if not account or any(c.isspace() or c in "\"'\\" for c in account):
-        raise ValueError("indirizzo email non valido per il Portachiavi")
+        raise ValueError(T("indirizzo email non valido per il Portachiavi"))
     return account
 
 
@@ -151,7 +152,7 @@ def set_secret(account, secret):
     if IS_LINUX:
         _linux_scrivi(account, secret)
         if _linux_leggi(account) != secret:
-            raise OSError("non riesco a salvare la password nel " + tk_linux.NOME_PORTACHIAVI)
+            raise OSError(T("non riesco a salvare la password nel {0}", tk_linux.NOME_PORTACHIAVI))
         d = _load()
         if d.pop(account, None) is not None:  # niente copie vecchie nel file
             _save(d)
@@ -161,7 +162,7 @@ def set_secret(account, secret):
         value = "b64:" + base64.b64encode(secret.encode("utf-8")).decode()
         _mac_scrivi(_mac_casella(account), value)
         if get_secret(account) != secret:
-            raise OSError("non riesco a salvare la password nel Portachiavi del Mac")
+            raise OSError(T("non riesco a salvare la password nel Portachiavi del Mac"))
         return
     d = _load()
     raw = secret.encode("utf-8")

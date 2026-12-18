@@ -6,6 +6,7 @@ import datetime
 import os
 import sys
 import time
+import urllib.error
 import urllib.parse
 
 from PySide6.QtCore import (
@@ -52,9 +53,9 @@ RED = "#dc2626"
 
 CAT_COLORS = {"account": ACCENT, "social": "#2563eb", "acquisti": "#059669", "newsletter": "#d97706",
               "altro": GRAY_500, "persona": GRAY_400}
-STATUS = {"": ("", ""), "tenere": ("Da tenere", GREEN), "cancellare": ("Da cancellare", RED),
+STATUS = {"": ("", ""), "tenere": (T("Da tenere"), GREEN), "cancellare": (T("Da cancellare"), RED),
           # «disiscritto» (chiave interna, resta così nell'archivio): la richiesta è partita, non è una conferma
-          "fatto": ("Account cancellato", GRAY_500), "disiscritto": ("Richiesta inviata", GRAY_500)}
+          "fatto": (T("Account cancellato"), GRAY_500), "disiscritto": (T("Richiesta inviata"), GRAY_500)}
 
 STYLE = f"""
 QMainWindow {{ background:#f4f5f7; }}
@@ -270,7 +271,7 @@ def _salva_password(dialog, email, segreto):
         vault.set_secret(email, segreto)
         return True
     except (OSError, ValueError) as exc:
-        dialog._fail(f"Non riesco a salvare la password nel {nome_portachiavi()}: {exc}")
+        dialog._fail(T("Non riesco a salvare la password nel {0}: {1}", nome_portachiavi(), messaggio(exc)))
         return False
 
 
@@ -402,9 +403,9 @@ class UpdateDialog(TkDialog):
     def __init__(self, parent, manifest):
         super().__init__(parent, 460)
         self.choice = "later"
-        self.head(render_icon(56), f"È disponibile {APP_TITLE} {manifest['version']}",
-                  f"Stai usando la versione {VERSION}" +
-                  (f" · pubblicata il {manifest['date']}" if manifest.get("date") else ""))
+        self.head(render_icon(56), T("È disponibile {0} {1}", APP_TITLE, manifest['version']),
+                  T("Stai usando la versione {0}", VERSION) +
+                  (T(" · pubblicata il {0}", manifest['date']) if manifest.get("date") else ""))
         notes = manifest.get("notes") or []
         if isinstance(notes, str):
             notes = [notes]
@@ -413,7 +414,7 @@ class UpdateDialog(TkDialog):
             cl = QVBoxLayout(card)
             cl.setContentsMargins(16, 12, 16, 12)
             cl.setSpacing(4)
-            cl.addWidget(QLabel("NOVITÀ", objectName="atitle"))
+            cl.addWidget(QLabel(T("NOVITÀ"), objectName="atitle"))
             for n in notes:
                 lab = QLabel("•  " + str(n))
                 lab.setWordWrap(True)
@@ -422,14 +423,14 @@ class UpdateDialog(TkDialog):
             self.body.addWidget(card)
         row = QHBoxLayout()
         row.setSpacing(8)
-        for label, value in (("Salta questa versione", "skip"), ("Più tardi", "later")):
+        for label, value in ((T("Salta questa versione"), "skip"), (T("Più tardi"), "later")):
             b = QPushButton(label)
             b.setObjectName("ghost")
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.clicked.connect(lambda _=False, v=value: self._done(v))
             row.addWidget(b)
         row.addStretch(1)
-        go = text_btn("refresh", "Aggiorna ora", lambda: self._done("go"), "#fff", "accent")
+        go = text_btn("refresh", T("Aggiorna ora"), lambda: self._done("go"), "#fff", "accent")
         go.setDefault(True)
         row.addWidget(go)
         self.body.addLayout(row)
@@ -456,7 +457,7 @@ class TkProgress(TkDialog):
         if cancelable:
             row = QHBoxLayout()
             row.addStretch(1)
-            b = QPushButton("Annulla")
+            b = QPushButton(T("Annulla"))
             b.setObjectName("ghost")
             b.clicked.connect(lambda: (self.canceled.emit(), self.close()))
             row.addWidget(b)
@@ -489,21 +490,32 @@ def _info_card(title, body):
 # Benvenuto del primo avvio: la finestra comune (tk_licenza_qt.benvenuto) con queste righe in più.
 # Prima della 1.1.0 c'era una finestra di benvenuto del programma: ora è una sola.
 BENVENUTO_RIGHE = (
-    "<b>Legge solo le intestazioni</b> (mittente, oggetto, data, link di disiscrizione), in sola lettura: "
-    "nessuna email viene aperta, segnata come letta, spostata o cancellata.",
-    "<b>Sul computer</b> restano l'archivio di mittenti, oggetti e date delle email lette (archivio.db, nella "
-    "cartella dei dati) e le password delle caselle, cifrate.",
+    T("<b>Legge solo le intestazioni</b> (mittente, oggetto, data, link di disiscrizione), in sola lettura: "
+    "nessuna email viene aperta, segnata come letta, spostata o cancellata."),
+    T("<b>Sul computer</b> restano l'archivio di mittenti, oggetti e date delle email lette (archivio.db, nella "
+    "cartella dei dati) e le password delle caselle, cifrate."),
     # versione dello Store: gli aggiornamenti li fa il Microsoft Store, il programma non li chiede al sito
-    "<b>In rete:</b> il tuo fornitore di posta; pietrodefilippis.it per la configurazione dell'accesso a "
+    T("<b>In rete:</b> il tuo fornitore di posta; pietrodefilippis.it per la configurazione dell'accesso a "
     "Outlook e per le statistiche (solo col sì qui sotto); i siti dei mittenti solo quando premi "
-    "«Disiscriviti». Email e password non passano da altri server." if da_store() else
-    "<b>In rete:</b> il tuo fornitore di posta; pietrodefilippis.it per aggiornamenti, configurazione "
+    "«Disiscriviti». Email e password non passano da altri server.") if da_store() else
+    T("<b>In rete:</b> il tuo fornitore di posta; pietrodefilippis.it per aggiornamenti, configurazione "
     "dell'accesso a Outlook e statistiche (solo col sì qui sotto); i siti dei mittenti solo quando premi "
-    "«Disiscriviti». Email e password non passano da altri server.",
+    "«Disiscriviti». Email e password non passano da altri server."),
 )
 
 
 # ---------------------------------------------------------------- lavori in sottofondo
+def messaggio(exc):
+    """Testo per l'utente: i messaggi scritti dal programma così come sono, al posto di quelli tecnici uno semplice."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return T("codice {0}", exc.code)
+    nostri = (ValueError, LookupError, RuntimeError, PermissionError, ConnectionError, TimeoutError, OSError,
+              mailscan.AuthError, disiscrizione.LinkNonAmmesso)
+    if type(exc) in nostri and getattr(exc, "errno", None) is None and "timed out" not in str(exc) and str(exc):
+        return str(exc)
+    return T("operazione non riuscita, controlla la connessione e riprova")
+
+
 class Worker(QThread):
     """Esegue fn() in un thread: done(risultato) oppure failed(messaggio)."""
     done = Signal(object)
@@ -517,7 +529,7 @@ class Worker(QThread):
         try:
             self.done.emit(self.fn())
         except Exception as exc:
-            self.failed.emit(str(exc) or exc.__class__.__name__)
+            self.failed.emit(messaggio(exc))
 
 
 class DownloadThread(QThread):
@@ -541,14 +553,14 @@ class DownloadThread(QThread):
         except InterruptedError:
             self.failed.emit("")
         except Exception as exc:
-            self.failed.emit(str(exc))
+            self.failed.emit(messaggio(exc))
 
 
 def account_secret(acc):
     """Password, oppure access token Microsoft aggiornato. Solleva se mancano le credenziali."""
     secret = vault.get_secret(acc["email"])
     if not secret:
-        raise PermissionError("credenziali non trovate su questo computer: togli la casella e aggiungila di nuovo")
+        raise PermissionError(T("credenziali non trovate su questo computer: togli la casella e aggiungila di nuovo"))
     if acc["auth"] != "oauth_ms":
         return secret
     tok = json.loads(secret)
@@ -580,7 +592,7 @@ class ScanThread(QThread):
         for i, acc in enumerate(self.accounts):
             if self._cancel:
                 break
-            self.progress.emit(f"{acc['email']}: collegamento…", i / n)
+            self.progress.emit(T("{0}: collegamento…", acc['email']), i / n)
             try:
                 im = mailscan.connect(acc["host"], acc["port"], acc["email"], account_secret(acc), acc["auth"])
                 try:
@@ -603,7 +615,7 @@ class ScanThread(QThread):
                 self.store.set_scan(acc["id"], acc.get("last_scan") or 0, msg)
                 report.append((acc["email"], False, msg))
             except Exception as e:
-                msg = str(e) or e.__class__.__name__
+                msg = messaggio(e)
                 self.store.set_scan(acc["id"], acc.get("last_scan") or 0, msg)
                 report.append((acc["email"], False, msg))
         self.finished_all.emit(report)
@@ -616,17 +628,17 @@ class AccountDialog(TkDialog):
         self.store = store
         self.tokens = None
         self.worker = None
-        self.head(_kind_icon("info"), "Aggiungi una casella",
-                  "Le credenziali restano cifrate su questo computer.")
+        self.head(_kind_icon("info"), T("Aggiungi una casella"),
+                  T("Le credenziali restano cifrate su questo computer."))
         g = QGridLayout()
         g.setHorizontalSpacing(10)
         g.setVerticalSpacing(6)
-        g.addWidget(QLabel("INDIRIZZO EMAIL", objectName="afield"), 0, 0, 1, 2)
+        g.addWidget(QLabel(T("INDIRIZZO EMAIL"), objectName="afield"), 0, 0, 1, 2)
         self.email = QLineEdit()
-        self.email.setPlaceholderText("nome@esempio.it")
+        self.email.setPlaceholderText(T(T("nome@esempio.it")))
         self.email.textChanged.connect(self._email_changed)
         g.addWidget(self.email, 1, 0, 1, 2)
-        g.addWidget(QLabel("FORNITORE", objectName="afield"), 2, 0, 1, 2)
+        g.addWidget(QLabel(T("FORNITORE"), objectName="afield"), 2, 0, 1, 2)
         self.prov = QComboBox()
         for k in providers.ORDER:
             self.prov.addItem(providers.PROVIDERS[k]["label"], k)
@@ -650,7 +662,7 @@ class AccountDialog(TkDialog):
         pl = QVBoxLayout(self.pw_box)
         pl.setContentsMargins(0, 0, 0, 0)
         pl.setSpacing(6)
-        self.pw_label = QLabel("PASSWORD", objectName="afield")
+        self.pw_label = QLabel(T("PASSWORD"), objectName="afield")
         pl.addWidget(self.pw_label)
         prow = QHBoxLayout()
         self.pw = QLineEdit()
@@ -661,29 +673,29 @@ class AccountDialog(TkDialog):
         eye.setObjectName("ghost")
         eye.setIcon(ic("eye", "#fff", 18))
         eye.setFixedWidth(44)
-        eye.setToolTip("Mostra o nascondi la password")
+        eye.setToolTip(T("Mostra o nascondi la password"))
         eye.clicked.connect(lambda: self.pw.setEchoMode(
             QLineEdit.EchoMode.Normal if self.pw.echoMode() == QLineEdit.EchoMode.Password else QLineEdit.EchoMode.Password))
         prow.addWidget(eye)
         pl.addLayout(prow)
         self.body.addWidget(self.pw_box)
 
-        self.ms_btn = text_btn("microsoft", "Accedi con Microsoft", self._ms_login, "#fff", "accent")
+        self.ms_btn = text_btn("microsoft", T("Accedi con Microsoft"), self._ms_login, "#fff", "accent")
         self.body.addWidget(self.ms_btn)
 
         self.srv_box = QWidget()
         sl = QGridLayout(self.srv_box)
         sl.setContentsMargins(0, 0, 0, 0)
         sl.setHorizontalSpacing(10)
-        sl.addWidget(QLabel("SERVER IMAP", objectName="afield"), 0, 0)
-        sl.addWidget(QLabel("PORTA", objectName="afield"), 0, 1)
+        sl.addWidget(QLabel(T("SERVER IMAP"), objectName="afield"), 0, 0)
+        sl.addWidget(QLabel(T("PORTA"), objectName="afield"), 0, 1)
         self.host = QLineEdit()
         self.port = QLineEdit("993")
         self.port.setFixedWidth(90)
         sl.addWidget(self.host, 1, 0)
         sl.addWidget(self.port, 1, 1)
         self.body.addWidget(self.srv_box)
-        self.adv = QPushButton("Server e porta")
+        self.adv = QPushButton(T("Server e porta"))
         self.adv.setObjectName("link")
         self.adv.setCursor(Qt.CursorShape.PointingHandCursor)
         self.adv.clicked.connect(lambda: self.srv_box.setVisible(not self.srv_box.isVisible()))
@@ -703,11 +715,11 @@ class AccountDialog(TkDialog):
 
         row = QHBoxLayout()
         row.addStretch(1)
-        cancel = QPushButton("Annulla")
+        cancel = QPushButton(T("Annulla"))
         cancel.setObjectName("ghost")
         cancel.clicked.connect(self.reject)
         row.addWidget(cancel)
-        self.go = text_btn("check", "Prova e salva", self._save, "#fff", "accent")
+        self.go = text_btn("check", T("Prova e salva"), self._save, "#fff", "accent")
         self.go.setDefault(True)
         row.addWidget(self.go)
         self.body.addLayout(row)
@@ -735,7 +747,7 @@ class AccountDialog(TkDialog):
         self.hint.setText(p["hint"])
         self.help_btn.setVisible(bool(p.get("help_url")))
         self.help_btn.setText((p.get("help_label") or "") + "  →")
-        self.pw_label.setText(p.get("pw_label", "Password della casella").upper())
+        self.pw_label.setText(p.get("pw_label", T("Password della casella")).upper())
         self.pw_box.setVisible(not oauth)
         self.ms_btn.setVisible(oauth)
         self.go.setVisible(not oauth)
@@ -757,7 +769,7 @@ class AccountDialog(TkDialog):
     def _check_email(self):
         e = self.email.text().strip().lower()
         if "@" not in e or "." not in e.rpartition("@")[2]:
-            self._fail("Scrivi un indirizzo email valido.")
+            self._fail(T("Scrivi un indirizzo email valido."))
             return ""
         return e
 
@@ -768,13 +780,13 @@ class AccountDialog(TkDialog):
         pw = self.pw.text()
         host = self.host.text().strip()
         if not pw:
-            return self._fail("Scrivi la password.")
+            return self._fail(T("Scrivi la password."))
         if not host:
-            return self._fail("Scrivi il server IMAP.")
+            return self._fail(T("Scrivi il server IMAP."))
         try:
             port = int(self.port.text().strip() or "993")
         except ValueError:
-            return self._fail("La porta deve essere un numero (di solito 993).")
+            return self._fail(T("La porta deve essere un numero (di solito 993)."))
         key = self.key()
         self.err.hide()
         self.busy.show()
@@ -794,7 +806,7 @@ class AccountDialog(TkDialog):
 
         def ko(msg):
             if key in ("gmail", "yahoo", "icloud") and "rifiut" not in msg.lower():
-                msg += "\nServe la password per le app, non quella con cui entri nel sito."
+                msg += T("\nServe la password per le app, non quella con cui entri nel sito.")
             self._fail(T("Non riesco a entrare: {0}", msg))
 
         self.worker = Worker(work, self)
@@ -828,8 +840,8 @@ class AccountDialog(TkDialog):
 
         def ko(msg):
             if msg == "presto":
-                self._fail("Le caselle Outlook e Hotmail arrivano con un prossimo aggiornamento: "
-                           "stiamo completando la registrazione presso Microsoft.")
+                self._fail(T("Le caselle Outlook e Hotmail arrivano con un prossimo aggiornamento: "
+                           "stiamo completando la registrazione presso Microsoft."))
             else:
                 self._fail(T("Accesso a Microsoft non riuscito: {0}", msg))
 
@@ -840,7 +852,7 @@ class AccountDialog(TkDialog):
 
 
 # ---------------------------------------------------------------- tabella dei servizi
-COLS = ["Servizio", "Tipo", "Iscritto dal", "Ultima email", "Email", "Stato"]
+COLS = [T("Servizio"), T("Tipo"), T("Iscritto dal"), T("Ultima email"), T("Email"), T("Stato")]
 
 
 class ServiceModel(QAbstractTableModel):
@@ -980,7 +992,7 @@ class BarreAnni(QWidget):
         p.setFont(f)
         w, h, passo = self.width(), self.height(), self.width() / len(self.voci)
         p.setPen(QColor(GRAY_400))
-        p.drawText(QRectF(0, 0, w, 13), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), "ISCRIZIONI PER ANNO")
+        p.drawText(QRectF(0, 0, w, 13), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), T("ISCRIZIONI PER ANNO"))
         massimo = max(max(n for _, n in self.voci), 1)
         for i, (anno, n) in enumerate(self.voci):
             alta = max(2.0, 30 * n / massimo)
@@ -1070,19 +1082,19 @@ class MainWindow(QMainWindow):
         col = QVBoxLayout()
         col.setSpacing(0)
         col.addWidget(QLabel(APP_TITLE, objectName="brand"))
-        col.addWidget(QLabel(f"Versione {VERSION}", objectName="ver"))
+        col.addWidget(QLabel(T("Versione {0}", VERSION), objectName="ver"))
         hl.addLayout(col)
         hl.addStretch(1)
-        self.update_btn = text_btn("refresh", "Aggiorna", self.show_update_dialog, "#fff", "accent")
+        self.update_btn = text_btn("refresh", T("Aggiorna"), self.show_update_dialog, "#fff", "accent")
         self.update_btn.hide()
         hl.addWidget(self.update_btn)
-        hl.addWidget(text_btn("plus", "Aggiungi casella", self.act_add, tip="Aggiungi una casella email"))
-        self.scan_btn = text_btn("refresh", "Analizza", self.act_scan_all, "#fff", "accent",
-                                 "Legge le email nuove di tutte le caselle")
+        hl.addWidget(text_btn("plus", T("Aggiungi casella"), self.act_add, tip=T("Aggiungi una casella email")))
+        self.scan_btn = text_btn("refresh", T("Analizza"), self.act_scan_all, "#fff", "accent",
+                                 T("Legge le email nuove di tutte le caselle"))
         hl.addWidget(self.scan_btn)
-        hl.addWidget(text_btn("export", "Esporta", self.act_export, tip="Salva l'elenco in un file per fogli di calcolo"))
-        hl.addWidget(text_btn("globe", "", self.act_language, tip="Lingua"))
-        hl.addWidget(text_btn("info", "", self.act_about, tip="Informazioni" if da_store() else "Informazioni e aggiornamenti"))
+        hl.addWidget(text_btn("export", T("Esporta"), self.act_export, tip=T("Salva l'elenco in un file per fogli di calcolo")))
+        hl.addWidget(text_btn("globe", "", self.act_language, tip=T("Lingua")))
+        hl.addWidget(text_btn("info", "", self.act_about, tip=T("Informazioni") if da_store() else T("Informazioni e aggiornamenti")))
         root.addWidget(header)
 
         self.stack = QStackedWidget()
@@ -1102,7 +1114,7 @@ class MainWindow(QMainWindow):
         self.scan_prog.setFixedWidth(260)
         self.scan_prog.setRange(0, 1000)
         sb.addWidget(self.scan_prog)
-        sb.addWidget(text_btn("stop", "Ferma", self.act_stop, NAVY, "", "Ferma l'analisi (riparte da qui la prossima volta)"))
+        sb.addWidget(text_btn("stop", T("Ferma"), self.act_stop, NAVY, "", T("Ferma l'analisi (riparte da qui la prossima volta)")))
         self.scan_bar.hide()
         root.addWidget(self.scan_bar)
         self.setCentralWidget(central)
@@ -1121,21 +1133,21 @@ class MainWindow(QMainWindow):
         ico.setPixmap(render_icon(84))
         ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
         cl.addWidget(ico)
-        t = QLabel("A cosa sei iscritto con la tua email?")
+        t = QLabel(T("A cosa sei iscritto con la tua email?"))
         t.setAlignment(Qt.AlignmentFlag.AlignCenter)
         t.setStyleSheet("font-size:26px; font-weight:800;")
         cl.addWidget(t)
-        s = QLabel("Collega la tua casella: tk-iscrizioni legge mittenti e oggetti delle email e ti mostra "
-                   "a quali siti, servizi e newsletter sei iscritto, da quando, e come uscirne.")
+        s = QLabel(T("Collega la tua casella: tk-iscrizioni legge mittenti e oggetti delle email e ti mostra "
+                   "a quali siti, servizi e newsletter sei iscritto, da quando, e come uscirne."))
         s.setWordWrap(True)
         s.setAlignment(Qt.AlignmentFlag.AlignCenter)
         s.setStyleSheet(f"font-size:14px; color:{GRAY_500};")
         cl.addWidget(s)
         steps = QHBoxLayout()
         steps.setSpacing(12)
-        for n, (title, body) in enumerate((("Aggiungi la casella", "Funziona con le caselle email più diffuse"),
-                                           ("Analizza", "Solo le intestazioni, sul tuo computer"),
-                                           ("Fai pulizia", "Disiscriviti o cancella gli account che non usi")), 1):
+        for n, (title, body) in enumerate(((T("Aggiungi la casella"), T("Funziona con le caselle email più diffuse")),
+                                           (T("Analizza"), T("Solo le intestazioni, sul tuo computer")),
+                                           (T("Fai pulizia"), T("Disiscriviti o cancella gli account che non usi"))), 1):
             f = QFrame(objectName="acct")
             f.setMinimumHeight(118)
             fl = QVBoxLayout(f)
@@ -1157,10 +1169,10 @@ class MainWindow(QMainWindow):
             steps.addWidget(f, 1)
         cl.addLayout(steps)
         cl.addSpacing(8)
-        go = text_btn("plus", "Aggiungi la tua casella", self.act_add, "#fff", "accent")
+        go = text_btn("plus", T("Aggiungi la tua casella"), self.act_add, "#fff", "accent")
         go.setMinimumHeight(46)
         cl.addWidget(go)
-        lock = QLabel("Sola lettura · i dati restano sul computer · password cifrate · software libero")
+        lock = QLabel(T("Sola lettura · i dati restano sul computer · password cifrate · software libero"))
         lock.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lock.setObjectName("hint")
         cl.addWidget(lock)
@@ -1182,23 +1194,23 @@ class MainWindow(QMainWindow):
         left = QVBoxLayout()
         left.setContentsMargins(2, 8, 8, 10)   # spazio per le ombre
         left.setSpacing(14)
-        self.acc_card = Card("mail", "Le tue caselle")
+        self.acc_card = Card("mail", T("Le tue caselle"))
         self.acc_list = QVBoxLayout()
         self.acc_list.setSpacing(8)
         self.acc_card.lay.addLayout(self.acc_list)
-        self.acc_card.lay.addWidget(text_btn("plus", "Aggiungi casella", self.act_add, NAVY, ""))
+        self.acc_card.lay.addWidget(text_btn("plus", T("Aggiungi casella"), self.act_add, NAVY, ""))
         left.addWidget(self.acc_card)
 
-        fcard = Card("search", "Filtri")
+        fcard = Card("search", T("Filtri"))
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Cerca un servizio…")
+        self.search.setPlaceholderText(T("Cerca un servizio…"))
         self.search.textChanged.connect(self._filter_changed)
         fcard.lay.addWidget(self.search)
-        fcard.lay.addWidget(QLabel("TIPO", objectName="field"))
+        fcard.lay.addWidget(QLabel(T("TIPO"), objectName="field"))
         self.cat_chips = {}
         grid = QGridLayout()
         grid.setSpacing(6)
-        for i, (k, lab) in enumerate([("", "Tutti")] + [(k, v[0]) for k, v in classify.CATEGORIES.items()]):
+        for i, (k, lab) in enumerate([("", T("Tutti"))] + [(k, v[0]) for k, v in classify.CATEGORIES.items()]):
             b = QPushButton(lab)
             b.setObjectName("chip")
             b.setCheckable(True)
@@ -1207,12 +1219,12 @@ class MainWindow(QMainWindow):
             self.cat_chips[k] = b
             grid.addWidget(b, i // 2, i % 2)
         fcard.lay.addLayout(grid)
-        fcard.lay.addWidget(QLabel("STATO", objectName="field"))
+        fcard.lay.addWidget(QLabel(T("STATO"), objectName="field"))
         self.st_chips = {}
         grid2 = QGridLayout()
         grid2.setSpacing(6)
-        for i, (k, lab) in enumerate((("", "Tutti"), ("nuovo", "Da decidere"), ("cancellare", "Da cancellare"),
-                                      ("tenere", "Da tenere"))):
+        for i, (k, lab) in enumerate((("", T("Tutti")), ("nuovo", T("Da decidere")), ("cancellare", T("Da cancellare")),
+                                      ("tenere", T("Da tenere")))):
             b = QPushButton(lab)
             b.setObjectName("chip")
             b.setCheckable(True)
@@ -1221,8 +1233,8 @@ class MainWindow(QMainWindow):
             self.st_chips[k] = b
             grid2.addWidget(b, i // 2, i % 2)
         fcard.lay.addLayout(grid2)
-        self.people = QCheckBox("Mostra anche le persone")
-        self.people.setToolTip("Mittenti con caselle email personali e del tuo stesso dominio")
+        self.people = QCheckBox(T("Mostra anche le persone"))
+        self.people.setToolTip(T("Mittenti con caselle email personali e del tuo stesso dominio"))
         self.people.toggled.connect(self._filter_changed)
         fcard.lay.addWidget(self.people)
         left.addWidget(fcard)
@@ -1254,8 +1266,8 @@ class MainWindow(QMainWindow):
         self._tile_widgets = []
         self._tile_colonne = 0
         self.tiles = {}
-        for key, lab in (("svc", "SERVIZI TROVATI"), ("acc", "CON UN ACCOUNT"), ("news", "NEWSLETTER"),
-                         ("del", "DA CANCELLARE"), ("mail", "EMAIL ANALIZZATE")):
+        for key, lab in (("svc", T("SERVIZI TROVATI")), ("acc", T("CON UN ACCOUNT")), ("news", T("NEWSLETTER")),
+                         ("del", T("DA CANCELLARE")), ("mail", T("EMAIL ANALIZZATE"))):
             t = QWidget(objectName="canvas")
             tl = QVBoxLayout(t)
             tl.setContentsMargins(0, 0, 0, 0)
@@ -1328,8 +1340,8 @@ class MainWindow(QMainWindow):
         self.d_info = QGridLayout()
         self.d_info.setVerticalSpacing(3)
         self.d_vals = {}
-        for i, (k, lab) in enumerate((("first", "Iscritto dal (prima email)"), ("last", "Ultima email"),
-                                      ("n", "Email ricevute"), ("box", "Casella"), ("sig", "Segnali trovati"))):
+        for i, (k, lab) in enumerate((("first", T("Iscritto dal (prima email)")), ("last", T("Ultima email")),
+                                      ("n", T("Email ricevute")), ("box", T("Casella")), ("sig", T("Segnali trovati")))):
             l = QLabel(lab.upper(), objectName="field")
             v = QLabel("")
             v.setWordWrap(True)
@@ -1339,16 +1351,16 @@ class MainWindow(QMainWindow):
             self.d_info.addWidget(v, i * 2 + 1, 0)
             self.d_vals[k] = v
         dl.addLayout(self.d_info)
-        self.b_site = text_btn("globe", "Apri il sito", self.act_site, NAVY, "")
-        self.b_unsub = text_btn("unsub", "Disiscriviti", self.act_unsub, "#fff", "accent")
-        self.b_delete = text_btn("user-x", "Come cancello l'account?", self.act_howto_delete, NAVY, "")
+        self.b_site = text_btn("globe", T("Apri il sito"), self.act_site, NAVY, "")
+        self.b_unsub = text_btn("unsub", T("Disiscriviti"), self.act_unsub, "#fff", "accent")
+        self.b_delete = text_btn("user-x", T("Come cancello l'account?"), self.act_howto_delete, NAVY, "")
         for b in (self.b_unsub, self.b_delete, self.b_site):
             dl.addWidget(b)
-        dl.addWidget(QLabel("COSA NE FAI?", objectName="field"))
+        dl.addWidget(QLabel(T("COSA NE FAI?"), objectName="field"))
         seg = QHBoxLayout()
         seg.setSpacing(6)
         self.seg = {}
-        for k, lab in (("tenere", "Tengo"), ("cancellare", "Da cancellare"), ("fatto", "Cancellato")):
+        for k, lab in (("tenere", T("Tengo")), ("cancellare", T("Da cancellare")), ("fatto", T("Cancellato"))):
             b = QPushButton(lab)
             b.setObjectName("seg")
             b.setCheckable(True)
@@ -1358,10 +1370,10 @@ class MainWindow(QMainWindow):
             seg.addWidget(b)
         dl.addLayout(seg)
         self.note = QLineEdit()
-        self.note.setPlaceholderText("Una nota (es. «account di lavoro»)")
+        self.note.setPlaceholderText(T("Una nota (es. «account di lavoro»)"))
         self.note.editingFinished.connect(self.act_note)
         dl.addWidget(self.note)
-        dl.addWidget(QLabel("ULTIME EMAIL", objectName="field"))
+        dl.addWidget(QLabel(T("ULTIME EMAIL"), objectName="field"))
         self.d_recent = QLabel("")
         self.d_recent.setWordWrap(True)
         self.d_recent.setTextFormat(Qt.TextFormat.RichText)
@@ -1373,7 +1385,7 @@ class MainWindow(QMainWindow):
         rs.viewport().setStyleSheet("background:transparent;")
         self.d_recent.setStyleSheet("background:transparent;")
         dl.addWidget(rs, 1)
-        self.d_empty = QLabel("Scegli un servizio dall'elenco per vedere i dettagli.")
+        self.d_empty = QLabel(T("Scegli un servizio dall'elenco per vedere i dettagli."))
         self.d_empty.setWordWrap(True)
         self.d_empty.setObjectName("hint")
         self.d_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1441,13 +1453,13 @@ class MainWindow(QMainWindow):
             s.setObjectName("hint")
             s.setWordWrap(True)
         else:
-            s = QLabel("Non ancora analizzata")
+            s = QLabel(T("Non ancora analizzata"))
             s.setObjectName("hint")
         e.setWordWrap(True)
         l.addWidget(s, 1)
         col.addLayout(l)
-        l.addWidget(mini_btn("refresh", "Analizza questa casella", lambda: self.start_scan([a])))
-        l.addWidget(mini_btn("trash", "Togli la casella (cancella anche le sue credenziali)",
+        l.addWidget(mini_btn("refresh", T("Analizza questa casella"), lambda: self.start_scan([a])))
+        l.addWidget(mini_btn("trash", T("Togli la casella (cancella anche le sue credenziali)"),
                              lambda: self.act_remove(a), RED))
         return f
 
@@ -1460,7 +1472,7 @@ class MainWindow(QMainWindow):
 
     def _update_count(self):
         n = self.proxy.rowCount()
-        self.count_lab.setText(f"{n} servizi mostrati · clic sulle intestazioni per ordinare")
+        self.count_lab.setText(T("{0} servizi mostrati · clic sulle intestazioni per ordinare", n))
 
     def _filter_changed(self, *_):
         self.proxy.text = self.search.text().strip().lower()
@@ -1517,20 +1529,20 @@ class MainWindow(QMainWindow):
         self.d_vals["box"].setText(", ".join(accs.get(i, "?") for i in r["accounts"]))
         sig = []
         if r["acc"]:
-            sig.append(f"benvenuto o conferma ({r['acc']})")
+            sig.append(T("benvenuto o conferma ({0})", r['acc']))
         if r["sec"]:
-            sig.append(f"codici e password ({r['sec']})")
+            sig.append(T("codici e password ({0})", r['sec']))
         if r["pur"]:
-            sig.append(f"ordini e ricevute ({r['pur']})")
+            sig.append(T("ordini e ricevute ({0})", r['pur']))
         if r["lst"]:
-            sig.append(f"newsletter ({r['lst']})")
-        self.d_vals["sig"].setText(", ".join(sig) or "nessuno: ti hanno solo scritto")
+            sig.append(T("newsletter ({0})", r['lst']))
+        self.d_vals["sig"].setText(", ".join(sig) or T("nessuno: ti hanno solo scritto"))
         https, mailto = classify.unsub_links(r["unsub"])
         self.b_unsub.setEnabled(True)
-        self.b_unsub.setToolTip("Disiscrizione in un clic" if (https and r["unsub_post"]) else
-                                "Apre la pagina di disiscrizione del mittente" if https else
-                                "Prepara l'email di disiscrizione" if mailto else
-                                "Nessun link di disiscrizione verificato (firma DKIM del mittente): cerco come fare")
+        self.b_unsub.setToolTip(T("Disiscrizione in un clic") if (https and r["unsub_post"]) else
+                                T("Apre la pagina di disiscrizione del mittente") if https else
+                                T("Prepara l'email di disiscrizione") if mailto else
+                                T("Nessun link di disiscrizione verificato (firma DKIM del mittente): cerco come fare"))
         for k, b in self.seg.items():
             b.setChecked(r["status"] == k)
         self.note.setText(r["note"])
@@ -1549,15 +1561,16 @@ class MainWindow(QMainWindow):
             self.refresh()
             accs = self.store.accounts()
             new = [a for a in accs if not a["last_scan"]]
-            if new and tk_choice(self, "Casella aggiunta", "Analizzo subito la casella? Con molte email ci vuole "
-                                 "qualche minuto: puoi continuare a usare il programma.",
-                                 [("Più tardi", "ghost"), ("Analizza ora", "accent")], "ok") == 1:
+            if new and tk_choice(self, T("Casella aggiunta"), T("Analizzo subito la casella? Con molte email ci vuole "
+                                 "qualche minuto: puoi continuare a usare il programma."),
+                                 [(T("Più tardi"), "ghost"), (T("Analizza ora"), "accent")], "ok") == 1:
                 self.start_scan(new)
 
     def act_remove(self, a):
-        if tk_choice(self, "Togliere la casella?", f"{a['email']}\n\nCancello dal computer la password e le "
-                     "informazioni raccolte da questa casella. Le tue email non vengono toccate.",
-                     [("Annulla", "ghost"), ("Togli", "accent")], "warn") != 1:
+        if tk_choice(self, T("Togliere la casella?"), T("{0}\n\nCancello dal computer la password e le informazioni "
+                                                     "raccolte da questa casella. Le tue email non vengono "
+                                                     "toccate.", a['email']),
+                     [(T("Annulla"), "ghost"), (T("Togli"), "accent")], "warn") != 1:
             return
         vault.delete_secret(a["email"])
         self.store.remove_account(a["id"])
@@ -1575,7 +1588,7 @@ class MainWindow(QMainWindow):
         self.scan_btn.setEnabled(False)
         self.scan_bar.show()
         self.scan_prog.setValue(0)
-        self.scan_text.setText("Avvio dell'analisi…")
+        self.scan_text.setText(T("Avvio dell'analisi…"))
         t = self.scan_thread = ScanThread(self.store, accs, self)
         t.progress.connect(self._scan_progress)
         t.finished_all.connect(self._scan_done)
@@ -1592,17 +1605,17 @@ class MainWindow(QMainWindow):
         self.refresh(keep)
         errors = [f"{e}: {m}" for e, ok, m in report if ok is False]
         if errors:
-            tk_warn(self, "Analisi con errori", "\n\n".join(errors))
+            tk_warn(self, T("Analisi con errori"), "\n\n".join(errors))
         elif any(ok is None for _e, ok, _m in report):
-            self.statusBar().showMessage("Analisi fermata: la prossima volta riparte da dove si è interrotta.", 8000)
+            self.statusBar().showMessage(T("Analisi fermata: la prossima volta riparte da dove si è interrotta."), 8000)
         else:
             new = sum(m for _e, ok, m in report if ok)
-            self.statusBar().showMessage(f"Analisi completata: {new} email nuove lette.", 8000)
+            self.statusBar().showMessage(T("Analisi completata: {0} email nuove lette.", new), 8000)
 
     def act_stop(self):
         if self.scan_thread:
             self.scan_thread.cancel()
-            self.scan_text.setText("Mi fermo…")
+            self.scan_text.setText(T("Mi fermo…"))
 
     def act_site(self):
         if self.cur:
@@ -1610,7 +1623,7 @@ class MainWindow(QMainWindow):
 
     def act_howto_delete(self):
         if self.cur:
-            q = urllib.parse.quote_plus(f"come cancellare account {self.cur['name']} {self.cur['domain']}")
+            q = urllib.parse.quote_plus(T("come cancellare account {0} {1}", self.cur['name'], self.cur['domain']))
             open_url("https://duckduckgo.com/?q=" + q)
 
     def act_unsub(self):
@@ -1619,32 +1632,32 @@ class MainWindow(QMainWindow):
             return
         https, mailto = classify.unsub_links(r["unsub"])
         if https and r["unsub_post"]:
-            if tk_choice(self, f"Disiscriverti da {r['name']}?",
-                         "Chiedo al mittente di toglierti dalla sua lista con la disiscrizione in un clic, "
-                         "lo standard delle caselle email più diffuse. Il tuo account, se c'è, non viene cancellato.\n\n"
-                         + self._avviso_link(https, r), [("Annulla", "ghost"), ("Disiscrivimi", "accent")]) != 1:
+            if tk_choice(self, T("Disiscriverti da {0}?", r['name']),
+                         T("Chiedo al mittente di toglierti dalla sua lista con la disiscrizione in un clic, "
+                         "lo standard delle caselle email più diffuse. Il tuo account, se c'è, non viene cancellato.\n\n")
+                         + self._avviso_link(https, r), [(T("Annulla"), "ghost"), (T("Disiscrivimi"), "accent")]) != 1:
                 return
             self._one_click(r, https)
         elif https:
-            if tk_choice(self, f"Disiscriverti da {r['name']}?",
-                         "Apro nel browser la pagina di disiscrizione indicata dal mittente.\n\n"
-                         + self._avviso_link(https, r), [("Annulla", "ghost"), ("Apri la pagina", "accent")]) != 1:
+            if tk_choice(self, T("Disiscriverti da {0}?", r['name']),
+                         T("Apro nel browser la pagina di disiscrizione indicata dal mittente.\n\n")
+                         + self._avviso_link(https, r), [(T("Annulla"), "ghost"), (T("Apri la pagina"), "accent")]) != 1:
                 return
             open_url(https)
-            self.statusBar().showMessage("Ho aperto la pagina di disiscrizione del mittente nel browser.", 8000)
+            self.statusBar().showMessage(T("Ho aperto la pagina di disiscrizione del mittente nel browser."), 8000)
         elif mailto:
-            if tk_choice(self, f"Disiscriverti da {r['name']}?",
-                         "Preparo nel tuo programma di posta l'email di disiscrizione indicata dal mittente: "
-                         "controllala e inviala tu.\n\n" + self._avviso_link(mailto, r),
-                         [("Annulla", "ghost"), ("Prepara l'email", "accent")]) != 1:
+            if tk_choice(self, T("Disiscriverti da {0}?", r['name']),
+                         T("Preparo nel tuo programma di posta l'email di disiscrizione indicata dal mittente: "
+                         "controllala e inviala tu.\n\n") + self._avviso_link(mailto, r),
+                         [(T("Annulla"), "ghost"), (T("Prepara l'email"), "accent")]) != 1:
                 return
             open_url(mailto)
-            self.statusBar().showMessage("Ho preparato l'email di disiscrizione nel tuo programma di posta.", 8000)
+            self.statusBar().showMessage(T("Ho preparato l'email di disiscrizione nel tuo programma di posta."), 8000)
         else:
-            q = urllib.parse.quote_plus(f"come disiscriversi dalle email di {r['name']} {r['domain']}")
+            q = urllib.parse.quote_plus(T("come disiscriversi dalle email di {0} {1}", r['name'], r['domain']))
             open_url("https://duckduckgo.com/?q=" + q)
-            self.statusBar().showMessage("Il mittente non indica un modo per disiscriversi: ho aperto la ricerca "
-                                         "nel browser. Di solito il link è in fondo a una sua email.", 10000)
+            self.statusBar().showMessage(T("Il mittente non indica un modo per disiscriversi: ho aperto la ricerca "
+                                         "nel browser. Di solito il link è in fondo a una sua email."), 10000)
 
     @staticmethod
     def _avviso_link(link, r):
@@ -1655,8 +1668,8 @@ class MainWindow(QMainWindow):
         else:
             testo = T("Il link porta a «{0}».", host)
         if not classify.stesso_servizio(host, r["domain"]):
-            testo += (f"\nAttenzione: non è il dominio del servizio ({r['domain']}). Spesso è la ditta che "
-                      "spedisce le sue newsletter, ma se non ti convince annulla.")
+            testo += (T("\nAttenzione: non è il dominio del servizio ({0}). Spesso è la ditta che spedisce le "
+                        "sue newsletter, ma se non ti convince annulla.", r['domain']))
         return testo
 
     def _one_click(self, r, url):
@@ -1671,17 +1684,16 @@ class MainWindow(QMainWindow):
         def ok(esito):
             inviata, msg = esito
             if not inviata:
-                tk_warn(self, "Disiscrizione non inviata", f"Non mando la richiesta: {msg}.")
+                tk_warn(self, T("Disiscrizione non inviata"), T("Non mando la richiesta: {0}.", msg))
                 return
             self.store.set_status(r["domain"], "disiscritto")
             self.refresh(r["domain"])
-            tk_info(self, "Richiesta inviata", f"Ho chiesto a {r['name']} di toglierti dalla lista. Di solito "
-                                               "smettono di scrivere entro pochi giorni.", "ok")
+            tk_info(self, T("Richiesta inviata"), T("Ho chiesto a {0} di toglierti dalla lista. Di solito smettono di scrivere entro pochi giorni.", r['name']), "ok")
 
         def ko(msg):
-            if tk_choice(self, "Disiscrizione non riuscita", f"Il mittente ha risposto con un errore ({msg}). "
-                         "Vuoi aprire la sua pagina di disiscrizione nel browser?",
-                         [("No", "ghost"), ("Apri la pagina", "accent")], "warn") == 1:
+            if tk_choice(self, T("Disiscrizione non riuscita"), T("Il mittente ha risposto con un errore ({0}). Vuoi aprire la "
+                                                               "sua pagina di disiscrizione nel browser?", msg),
+                         [(T("No"), "ghost"), (T("Apri la pagina"), "accent")], "warn") == 1:
                 open_url(url)
         w.done.connect(ok)
         w.failed.connect(ko)
@@ -1703,25 +1715,25 @@ class MainWindow(QMainWindow):
     def act_export(self, path=None):
         rows = [self.proxy.index(i, 0).data(Qt.ItemDataRole.UserRole + 1) for i in range(self.proxy.rowCount())]
         if not rows:
-            return tk_info(self, APP_TITLE, "Non c'è niente da esportare con i filtri attuali.")
+            return tk_info(self, APP_TITLE, T("Non c'è niente da esportare con i filtri attuali."))
         if not path:
-            path, _ = QFileDialog.getSaveFileName(self, "Esporta l'elenco",
+            path, _ = QFileDialog.getSaveFileName(self, T("Esporta l'elenco"),
                                                   os.path.join(export_dir(), T("iscrizioni-{0}.csv", time.strftime("%Y-%m-%d"))),
-                                                  "File per fogli di calcolo (*.csv)")
+                                                  T("File per fogli di calcolo (*.csv)"))
             if not path:
                 return
         accs = {a["id"]: a["email"] for a in self.store.accounts()}
         with open(path, "w", encoding="utf-8-sig", newline="") as fh:
             w = csv.writer(fh, delimiter=";")
-            w.writerow(["Servizio", "Dominio", "Tipo", "Iscritto dal", "Ultima email", "Email ricevute", "Caselle",
-                        "Stato", "Nota", "Disiscrizione"])
+            w.writerow([T("Servizio"), T("Dominio"), T("Tipo"), T("Iscritto dal"), T("Ultima email"), T("Email ricevute"), T("Caselle"),
+                        T("Stato"), T("Nota"), T("Disiscrizione")])
             for r in rows:
                 https, mailto = classify.unsub_links(r["unsub"])
                 w.writerow([cella_csv(v) for v in (
                     r["name"], r["domain"], classify.CATEGORIES[r["cat"]][0], fmt_date(r["first"]),
                     fmt_date(r["last"]), r["n"], ", ".join(accs.get(i, "") for i in r["accounts"]),
                     STATUS.get(r["status"], ("", ""))[0], r["note"], https or mailto)])
-        self.statusBar().showMessage(f"Esportati {len(rows)} servizi in {path}", 10000)
+        self.statusBar().showMessage(T("Esportati {0} servizi in {1}", len(rows), path), 10000)
         return path
 
     def ensure_shortcut(self):
@@ -1764,14 +1776,14 @@ class MainWindow(QMainWindow):
         """Informazioni: finestra comune a tutti i software TK (libreria), colore di tk-iscrizioni."""
         from tkiscrizioni.tk_licenza_qt import InformazioniDialog
         InformazioniDialog(
-            pro.licenza(), APP_TITLE, VERSION, "A cosa sei iscritto con la tua email: servizi, account, newsletter "
-            "e acquisti.", render_icon(136), "#7c3aed",
-            dati=[("I tuoi dati", data_dir(), "Caselle, password cifrate e risultati restano su questo computer: "
-                                              "le email non vengono mai toccate.")],
+            pro.licenza(), APP_TITLE, VERSION, T("A cosa sei iscritto con la tua email: servizi, account, newsletter "
+            "e acquisti."), render_icon(136), "#7c3aed",
+            dati=[(T("I tuoi dati"), data_dir(), T("Caselle, password cifrate e risultati restano su questo computer: "
+                                              "le email non vengono mai toccate."))],
             url_sorgente=URL_SORGENTE, cartella_licenze=cartella_licenze(),
             su_aggiornamenti=None if da_store() else lambda: self.check_updates(True),
             su_icona_desktop=self._icona_desktop if IS_WIN and not da_store() else None,
-            altrove=("C'è anche per Android e iPhone", "https://pietrodefilippis.it/app/"), parent=self).exec()
+            altrove=(T("C'è anche per Android e iPhone"), "https://pietrodefilippis.it/app/"), parent=self).exec()
 
     def act_language(self):
         """Menu della lingua: Automatica (quella di Windows) o una delle lingue; vale dalla prossima apertura."""
@@ -1802,14 +1814,14 @@ class MainWindow(QMainWindow):
         try:
             path = create_desktop_shortcut()
         except Exception as exc:
-            tk_warn(self, APP_TITLE, f"Non riesco a creare l'icona sul Desktop:\n{exc}")
+            tk_warn(self, APP_TITLE, T("Non riesco a creare l'icona sul Desktop:\n{0}", messaggio(exc)))
             return
-        tk_info(self, APP_TITLE, f"Icona creata sul Desktop:\n{path}", "ok")
+        tk_info(self, APP_TITLE, T("Icona creata sul Desktop:\n{0}", path), "ok")
 
     def show_update_button(self, version):
         self.update_btn.setVisible(bool(version))
         if version:
-            self.update_btn.setText(f"Aggiorna a {version}")
+            self.update_btn.setText(T("Aggiorna a {0}", version))
 
     def check_updates(self, manual):
         if self.check_thread is not None and self.check_thread.isRunning():
@@ -1823,14 +1835,13 @@ class MainWindow(QMainWindow):
         self.check_thread.done.connect(lambda m: self._checked(m, "", manual))
         self.check_thread.failed.connect(lambda err: self._checked(None, err, manual))
         if manual:
-            self.statusBar().showMessage("Controllo aggiornamenti…")
+            self.statusBar().showMessage(T("Controllo aggiornamenti…"))
         self.check_thread.start()
 
     def _checked(self, manifest, error, manual):
         if manifest is None:
             if manual:
-                tk_warn(self, APP_TITLE, f"Impossibile controllare gli aggiornamenti.\n"
-                                         f"Verifica la connessione a internet.\n\n{error}")
+                tk_warn(self, APP_TITLE, T("Impossibile controllare gli aggiornamenti.\nVerifica la connessione a internet.\n\n{0}", error))
             return
         self.settings.setValue("last_check", time.time())
         version = str(manifest["version"])
@@ -1838,7 +1849,7 @@ class MainWindow(QMainWindow):
             self.settings.setValue("available", "")
             self.show_update_button(None)
             if manual:
-                tk_info(self, APP_TITLE, f"Hai già l'ultima versione di {APP_TITLE} ({VERSION}).", "ok")
+                tk_info(self, APP_TITLE, T("Hai già l'ultima versione di {0} ({1}).", APP_TITLE, VERSION), "ok")
             return
         self.manifest = manifest
         self.settings.setValue("available", version)
@@ -1861,28 +1872,28 @@ class MainWindow(QMainWindow):
     def start_update(self):
         asset = updater.asset_for(self.manifest)
         if asset is None:
-            tk_info(self, APP_TITLE, "Questa versione non è ancora disponibile per il tuo sistema.")
+            tk_info(self, APP_TITLE, T("Questa versione non è ancora disponibile per il tuo sistema."))
             return
         if not is_installed():
-            tk_info(self, APP_TITLE, "Stai usando la versione di sviluppo: l'aggiornamento automatico "
-                                     "funziona solo con la versione installata.")
+            tk_info(self, APP_TITLE, T("Stai usando la versione di sviluppo: l'aggiornamento automatico "
+                                     "funziona solo con la versione installata."))
             return
         if self.scan_thread and self.scan_thread.isRunning():
             self.scan_thread.cancel()
             self.scan_thread.wait(10000)
         dest = os.path.join(updater.download_dir(), os.path.basename(asset["url"].split("?")[0]))
-        prog = TkProgress(self, "Aggiornamento in corso", f"Scarico {APP_TITLE} {self.manifest['version']}", True)
+        prog = TkProgress(self, T("Aggiornamento in corso"), T("Scarico {0} {1}", APP_TITLE, self.manifest['version']), True)
         prog.show()
         self.dl_thread = t = DownloadThread(asset["url"], dest, asset.get("sha256"), self)
 
         def on_ok(path):
             prog.bar.setRange(0, 0)
-            prog.status.setText("Installazione dell'aggiornamento…")
+            prog.status.setText(T("Installazione dell'aggiornamento…"))
             try:
                 updater.apply_update(path, new_version=str(self.manifest["version"]))
             except Exception as exc:
                 prog.close()
-                tk_warn(self, APP_TITLE, f"Aggiornamento non riuscito:\n{exc}")
+                tk_warn(self, APP_TITLE, T("Aggiornamento non riuscito:\n{0}", messaggio(exc)))
                 return
             self.closing_for_update = True
             QTimer.singleShot(300, QApplication.instance().quit)
@@ -1890,10 +1901,10 @@ class MainWindow(QMainWindow):
         def on_fail(msg):
             prog.close()
             if msg:
-                tk_warn(self, APP_TITLE, f"Aggiornamento non riuscito:\n{msg}")
+                tk_warn(self, APP_TITLE, T("Aggiornamento non riuscito:\n{0}", msg))
 
         prog.canceled.connect(t.cancel)
-        t.progress.connect(lambda d, tot: prog.set_progress(d, tot, f"{human_size(d)} di {human_size(tot)}"))
+        t.progress.connect(lambda d, tot: prog.set_progress(d, tot, T("{0} di {1}", human_size(d), human_size(tot))))
         t.ok.connect(on_ok)
         t.failed.connect(on_fail)
         t.start()

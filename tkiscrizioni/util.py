@@ -131,17 +131,19 @@ def open_path(path):
 def install_linux_menu():
     """Linux: voce «tk-iscrizioni» nel menu delle applicazioni con l'icona (si corregge da sola se l'AppImage
     viene spostato, sparisce se viene cancellato)."""
+    from tkiscrizioni.lingua import T
     icon = os.path.join(getattr(sys, "_MEIPASS", APP_ROOT), "assets", "tk-iscrizioni-512.png")
     return tk_linux.installa_menu(LINUX_DESKTOP_ID, APP_TITLE,
-                                  "A cosa sei iscritto con la tua email (TecnikGeek)", "Network;Email;", icon,
-                                  nome_generico="Iscrizioni email",
+                                  T("A cosa sei iscritto con la tua email (TecnikGeek)"), "Network;Email;", icon,
+                                  nome_generico=T("Iscrizioni email"),
                                   parole="email;posta;newsletter;iscrizioni;disiscrizione;account;")
 
 
 def human_size(n):
     for unit in ("B", "KB", "MB", "GB"):
         if n < 1024 or unit == "GB":
-            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+            from tkiscrizioni.lingua import decimale
+            return f"{n:.0f} {unit}" if unit == "B" else decimale(f"{n:.1f}") + f" {unit}"
         n /= 1024
 
 
@@ -200,7 +202,8 @@ def _make_shortcut(folder_expr):
 
 def create_desktop_shortcut():
     if not IS_WIN:
-        raise RuntimeError("disponibile solo su Windows")
+        from tkiscrizioni.lingua import T
+        raise RuntimeError(T("disponibile solo su Windows"))
     return _make_shortcut("[Environment]::GetFolderPath('Desktop')")
 
 

@@ -7,6 +7,7 @@ import ssl
 import time
 
 from tkiscrizioni import classify
+from tkiscrizioni.lingua import T
 
 imaplib._MAXLINE = 50_000_000
 # AUTHENTICATION-RESULTS: l'esito della verifica DKIM scritto dal server di posta (serve per fidarsi
@@ -67,13 +68,13 @@ def connect(host, port, user, secret, auth="password", timeout=45):
         else:
             im = imaplib.IMAP4_SSL(host, int(port), ssl_context=_ctx(), timeout=timeout)
     except socket.gaierror:
-        raise ConnectionError(f"il server «{host}» non esiste: controlla il nome")
+        raise ConnectionError(T("il server «{0}» non esiste: controlla il nome", host))
     except (socket.timeout, TimeoutError):
-        raise ConnectionError(f"il server «{host}» non risponde (porta {port})")
+        raise ConnectionError(T("il server «{0}» non risponde (porta {1})", host, port))
     except ssl.SSLError as e:
-        raise ConnectionError(f"connessione sicura non riuscita con «{host}»: {e.reason or e}")
+        raise ConnectionError(T("connessione sicura non riuscita con «{0}»: controlla server e porta", host)) from e
     except OSError as e:
-        raise ConnectionError(f"non riesco a collegarmi a «{host}»: {e.strerror or e}")
+        raise ConnectionError(T("non riesco a collegarmi a «{0}»: controlla la connessione, il server e la porta", host)) from e
     try:
         if auth == "oauth_ms":
             im.authenticate("XOAUTH2", lambda _: f"user={user}\x01auth=Bearer {secret}\x01\x01".encode())
@@ -86,8 +87,7 @@ def connect(host, port, user, secret, auth="password", timeout=45):
             im.shutdown()
         except Exception:
             pass
-        msg = re.sub(r"^\[[A-Z-]+\]\s*", "", str(e).strip("b'\"")).strip()
-        raise AuthError(msg or "credenziali non valide")
+        raise AuthError(T("indirizzo o password non accettati dal server di posta")) from e
     return im
 
 
@@ -189,6 +189,6 @@ def scan_account(im, store, account_id, progress=None, cancelled=None):
             store.save_batch(account_id, name, rows, chunk[-1])
             total_new += len(rows)
             if progress:
-                progress(f"{label}: {min(i + BATCH, len(uids))} di {len(uids)} email",
+                progress(T("{0}: {1} di {2} email", label, min(i + BATCH, len(uids)), len(uids)),
                          fi + min(i + BATCH, len(uids)) / len(uids), len(flist))
     return total_new

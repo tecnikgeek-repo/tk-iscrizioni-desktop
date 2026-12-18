@@ -16,6 +16,7 @@ import urllib.request
 import webbrowser
 
 from tkiscrizioni import VERSION, tk_linux
+from tkiscrizioni.lingua import T
 
 CONFIG_URL = "https://pietrodefilippis.it/updates/tk-iscrizioni-config.json"
 SCOPE = "https://outlook.office.com/IMAP.AccessAsUser.All offline_access"
@@ -38,11 +39,7 @@ def _post(url, data, timeout=30):
         with urllib.request.urlopen(req, timeout=timeout, context=_ctx()) as r:
             return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
-        try:
-            body = json.loads(e.read().decode())
-        except Exception:
-            body = {}
-        raise RuntimeError(body.get("error_description", "").split("\r\n")[0] or f"errore {e.code} da Microsoft")
+        raise RuntimeError(T("errore {0} da Microsoft, riprova", e.code)) from e
 
 
 def config(timeout=10):
@@ -78,9 +75,9 @@ def login(client_id, tenant="common", login_hint="", timeout=300, cancelled=None
                 return
             result.update({k: v[0] for k, v in q.items()})
             ok = "code" in result
-            page = _PAGE.format(t="Accesso riuscito" if ok else "Accesso non riuscito",
-                                m="Puoi chiudere questa scheda e tornare a tk-iscrizioni." if ok else
-                                (result.get("error_description") or "Riprova da tk-iscrizioni."))
+            page = _PAGE.format(t=T("Accesso riuscito") if ok else T("Accesso non riuscito"),
+                                m=T("Puoi chiudere questa scheda e tornare a tk-iscrizioni.") if ok else
+                                T("Riprova da tk-iscrizioni."))
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
@@ -106,14 +103,14 @@ def login(client_id, tenant="common", login_hint="", timeout=300, cancelled=None
     try:
         while not result and time.time() < end:
             if cancelled and cancelled():
-                raise InterruptedError("accesso annullato")
+                raise InterruptedError(T("accesso annullato"))
             srv.handle_request()
     finally:
         srv.server_close()
     if not result:
-        raise TimeoutError("tempo scaduto: l'accesso a Microsoft non è stato completato")
+        raise TimeoutError(T("tempo scaduto: l'accesso a Microsoft non è stato completato"))
     if "code" not in result:
-        raise RuntimeError(result.get("error_description") or result.get("error") or "accesso rifiutato")
+        raise RuntimeError(T("accesso rifiutato o annullato"))
     tok = _post(TOKEN.format(tenant=tenant), {"client_id": client_id, "grant_type": "authorization_code",
                                               "code": result["code"], "redirect_uri": redirect,
                                               "code_verifier": verifier, "scope": SCOPE})

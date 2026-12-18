@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 
 from tkiscrizioni import VERSION
+from tkiscrizioni.lingua import T
 
 MAX_REDIRECT = 3
 
@@ -73,14 +74,14 @@ class _Redirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         newurl = urllib.parse.urljoin(req.full_url, newurl)
         if not url_ammesso(newurl, self.consenti):
-            raise LinkNonAmmesso(f"il mittente rimanda a un indirizzo non sicuro ({host_di(newurl) or newurl})")
+            raise LinkNonAmmesso(T("il mittente rimanda a un indirizzo non sicuro ({0})", host_di(newurl) or newurl))
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def invia(url, timeout=20, contesto=None, consenti=host_pubblico):
     """Manda «List-Unsubscribe=One-Click». Ritorna il codice HTTP; solleva LinkNonAmmesso o l'errore di rete."""
     if not url_ammesso(url, consenti):
-        raise LinkNonAmmesso(f"il link non è sicuro ({host_di(url) or url}): serve https verso un sito pubblico")
+        raise LinkNonAmmesso(T("il link non è sicuro ({0}): serve https verso un sito pubblico", host_di(url) or url))
     opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=contesto), _Redirect(consenti))
     req = urllib.request.Request(url, data=b"List-Unsubscribe=One-Click", method="POST",
                                  headers={"Content-Type": "application/x-www-form-urlencoded",
