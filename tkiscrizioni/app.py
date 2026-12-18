@@ -967,6 +967,23 @@ class RowDelegate(QStyledItemDelegate):
         p.restore()
 
 
+class RigheIntere(QLabel):
+    """Testo che va a capo e tiene sempre tutte le righe, anche nella finestra bassa."""
+
+    def _adatta(self):
+        self.setMinimumHeight(0)   # altrimenti heightForWidth tiene conto del minimo di prima
+        self.setMinimumHeight(max(self.fontMetrics().height() + 4, self.heightForWidth(self.width())))
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if ev.size().width() != ev.oldSize().width():
+            QTimer.singleShot(0, self._adatta)
+
+    def setText(self, t):
+        super().setText(t)
+        QTimer.singleShot(0, self._adatta)
+
+
 class BarreAnni(QWidget):
     """Grafico a barre piccolo sulla fascia scura: quante iscrizioni per anno (dalla prima email di ogni servizio)."""
 
@@ -1324,10 +1341,23 @@ class MainWindow(QMainWindow):
         # ---- destra: dettaglio
         self.detail = QFrame(objectName="card")
         shadow(self.detail, 18, 2, 16)
-        self.detail.setMinimumWidth(246)
+        self.detail.setMinimumWidth(286)
         self.detail.setMaximumWidth(360)
-        dl = QVBoxLayout(self.detail)
-        dl.setContentsMargins(20, 18, 20, 16)
+        # finestra bassa: il dettaglio scorre, così nessun testo resta schiacciato o coperto
+        fuori = QVBoxLayout(self.detail)
+        fuori.setContentsMargins(0, 6, 0, 6)
+        scorri = QScrollArea()
+        scorri.setWidgetResizable(True)
+        scorri.setFrameShape(QFrame.Shape.NoFrame)
+        scorri.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scorri.viewport().setObjectName("vistaDettaglio")
+        scorri.viewport().setStyleSheet("#vistaDettaglio { background:transparent; }")
+        corpo = QWidget(objectName="corpoDettaglio")
+        corpo.setStyleSheet("#corpoDettaglio { background:transparent; }")
+        scorri.setWidget(corpo)
+        fuori.addWidget(scorri)
+        dl = self._dl = QVBoxLayout(corpo)
+        dl.setContentsMargins(20, 12, 20, 10)
         dl.setSpacing(8)
         self.d_name = QLabel("", objectName="bigname")
         self.d_name.setWordWrap(True)
@@ -1343,7 +1373,7 @@ class MainWindow(QMainWindow):
         for i, (k, lab) in enumerate((("first", T("Iscritto dal (prima email)")), ("last", T("Ultima email")),
                                       ("n", T("Email ricevute")), ("box", T("Casella")), ("sig", T("Segnali trovati")))):
             l = QLabel(lab.upper(), objectName="field")
-            v = QLabel("")
+            v = RigheIntere("")
             v.setWordWrap(True)
             v.setStyleSheet("font-weight:600;")
             v.setMinimumHeight(v.fontMetrics().height() + 4)   # finestra bassa: mai testo schiacciato
@@ -1500,7 +1530,7 @@ class MainWindow(QMainWindow):
             self.d_info.itemAt(i).widget().setVisible(on)
         for b in self.seg.values():
             b.setVisible(on)
-        lay = self.detail.layout()
+        lay = self._dl
         for i in range(lay.count()):
             wdg = lay.itemAt(i).widget()
             if isinstance(wdg, QLabel) and wdg.objectName() == "field":
