@@ -16,7 +16,12 @@ BATCH = 400
 
 _SKIP_FLAGS = {"\\sent", "\\drafts", "\\trash", "\\junk", "\\noselect", "\\nonexistent"}
 _SKIP_NAMES = re.compile(r"(^|/|\.)(sent|inviat|bozze|draft|cestino|trash|deleted|eliminat|spam|junk|"
-                         r"posta indesiderata|indesiderat|outbox|in uscita|posta inviata)", re.I)
+                         r"posta indesiderata|indesiderat|outbox|in uscita|posta inviata|"
+                         r"envoy[ée]s|[ée]l[ée]ments (?:envoy|supprim)|messages envoy|brouillons|corbeille|ind[ée]sirables|"
+                         r"courrier ind[ée]sirable|pourriel|"
+                         r"enviados|elementos (?:enviados|eliminados)|correo (?:enviado|no deseado)|borradores|papelera|"
+                         r"отправленн|черновик|корзина|удаленн|удалённ|спам|нежелательн|исходящие|"
+                         r"已发送|草稿|已删除|垃圾|发件箱|回收站)", re.I)
 _LIST_RX = re.compile(r'\((?P<flags>[^)]*)\)\s+(?P<delim>"(?:[^"\\]|\\.)*"|NIL)\s+(?P<name>.+)$')
 
 

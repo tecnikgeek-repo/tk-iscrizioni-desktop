@@ -4,6 +4,8 @@ import email.utils
 import re
 import unicodedata
 
+from tkiscrizioni.lingua import T
+
 F_ACCOUNT = 1      # benvenuto, conferma iscrizione, verifica indirizzo
 F_SECURITY = 2     # password, codici, nuovi accessi: c'è un account
 F_PURCHASE = 4     # ordini, ricevute, fatture, spedizioni
@@ -71,6 +73,51 @@ _RX_PURCHASE = re.compile(
     r"\bordine\b|\border\b|ricevuta|receipt|fattura|invoice|spedit|spedizione|shipped|shipping|consegn|deliver"
     r"|pagamento|payment|abbonament|subscription|rinnov|renewal|acquisto|purchase|prenotazione|booking"
     r"|biglietto|\bticket|reso\b|rimborso|refund|transazione|transaction|addebito")
+
+# Le stesse parole in francese, spagnolo, russo e cinese. Il testo arriva da _norm(): minuscolo e senza accenti
+# (é→e, ñ→n, e in russo й→и, ё→е): qui si scrive già così. In cinese le parole non hanno spazi.
+_ACCOUNT_LINGUE = (
+    r"\bconfirme[zr]?\s+(?:votre\s+|ton\s+|ta\s+|l.)?(?:adresse|e-?mail|courriel|inscription|compte)"
+    r"|\bverifie[zr]?\s+(?:votre\s+|ton\s+|l.)?(?:adresse|e-?mail|courriel|compte)"
+    r"|\bactive[zr]?\s+(?:votre\s+|ton\s+)?compte|merci\s+(?:de\s+vous\s+etre\s+inscrit|pour\s+votre\s+inscription)"
+    r"|votre\s+compte\s+(?:a\s+(?:bien\s+)?ete\s+|est\s+)(?:cree|active|pret)"
+    r"|inscription\s+(?:confirmee|reussie|validee|terminee)|finalisez\s+votre\s+inscription|creation\s+de\s+(?:votre\s+)?compte"
+    r"|\bconfirm[ae]\s+(?:tu\s+|su\s+|el\s+|la\s+)?(?:correo|direccion|cuenta|registro|suscripcion)"
+    r"|\bverifi(?:ca|que)\s+(?:tu\s+|su\s+|el\s+|la\s+)?(?:correo|direccion|cuenta|e-?mail)"
+    r"|\bactiv[ae]\s+(?:tu\s+|su\s+)?cuenta|gracias\s+por\s+(?:registrar|suscribir|unir|tu\s+registro|crear)"
+    r"|cuenta\s+(?:ha\s+sido\s+|esta\s+)?(?:creada|activada|lista)\b"
+    r"|registro\s+(?:completado|confirmado)|completa\s+(?:tu\s+|el\s+)?registro"
+    r"|добро\s+пожаловать|подтвердите\s+(?:ваш\w*\s+|сво\w+\s+)?(?:адрес|e-?mail|почт|электронн|аккаунт|учетн|регистрац|подписк)"
+    r"|подтверждение\s+(?:адреса|e-?mail|почты|электронно|аккаунта|регистрации|подписки)"
+    r"|активируите\s+(?:ваш\w*\s+|сво\w+\s+)?(?:аккаунт|учетн)|спасибо\s+за\s+(?:регистрацию|подписку)"
+    r"|регистрация\s+(?:завершена|прошла|подтверждена|успешн)|завершите\s+регистрацию|вы\s+(?:успешно\s+)?зарегистрирован"
+    r"|(?:аккаунт|учетная\s+запись)\s+(?:успешно\s+)?(?:создан|активирован)"
+    r"|欢迎(?:加入|使用|注册|来到|您|你)|(?:确认|验证)(?:您的|你的)?(?:电子)?(?:邮箱|邮件地址|邮件|账户|账号|帐户|帐号|注册)"
+    r"|激活(?:您的|你的)?(?:账户|账号|帐户|帐号)|注册成功|完成注册|感谢(?:您的?|你的?)?(?:注册|加入)|(?:账户|账号|帐户|帐号)已(?:创建|激活)")
+_SECURITY_LINGUE = (
+    r"mot\s+de\s+passe|code\s+(?:de\s+)?(?:verification|securite|confirmation|connexion|acces)|nouvelle\s+connexion"
+    r"|nouvel\s+appareil|alerte\s+de\s+securite|reinitialis|double\s+authentification|authentification\s+a\s+deux"
+    r"|contrasena|codigo\s+(?:de\s+)?(?:verificacion|seguridad|acceso|confirmacion|inicio)|nuevo\s+inicio\s+de\s+sesion"
+    r"|nuevo\s+(?:dispositivo|acceso)|alerta\s+de\s+seguridad|restablec|verificacion\s+en\s+dos\s+pasos"
+    r"|парол|\bкод\w*\s+(?:подтверждения|безопасности|доступа|проверки|для\s+входа|входа)|новыи\s+вход|новое\s+устроиство"
+    r"|вход\s+(?:в\s+(?:ваш\s+)?(?:аккаунт|учетную)|с\s+нового)|(?:оповещение|уведомление)\s+(?:системы\s+|о\s+)?безопасности"
+    r"|двухфакторн|двухэтапн|密码|验证码|校验码|动态码|安全(?:码|提醒|警报|提示|通知)|新设备|新的?登录|登录(?:提醒|通知|尝试|验证)"
+    r"|两步验证|双重(?:验证|认证)")
+_PURCHASE_LINGUE = (
+    r"\bcommande\b|\brecu\s+(?:de|pour)\b|\bfacture\b|\bexpedi(?:e|tion)|\blivraison|\bcolis\b|\bpaiement|\babonnement|renouvellement"
+    r"|\bachat\b|\breservation|\bbillets?\b|remboursement"
+    r"|\bpedido|\brecibo\b|\bfactura\b|\benviado\b|\benvio\b|\bentrega|\bpago\b|renovacion|\b(?:tu|su)\s+compra\b|compra\s+(?:realizada|confirmada)|\breserva\b|\bbilletes?\b"
+    r"|reembolso|transaccion"
+    r"|\bзаказ|квитанци|\bчек\s+(?:об?|по|за|на)\b|\bсчет\b|отправлен|доставк|\bоплат|платеж|продлени|\bпокупк|бронировани|\bбилет"
+    r"|возврат\s+(?:средств|денег|товар)|транзакци|посылк"
+    r"|订单|收据|发票|发货|配送|快递|付款|支付|续费|续订|购买(?:成功|确认|记录|凭证)|(?:感谢|谢谢).{0,4}购买|预订|车票|机票|门票|退款|交易")
+# parole da newsletter nell'oggetto: valgono anche quando mancano List-Unsubscribe e List-Id
+_RX_LIST = re.compile(
+    r"newsletter|unsubscrib|disiscri|desinscri|\bdesabonn|lettre\s+d.information|darse\s+de\s+baja|date\s+de\s+baja"
+    r"|cancelar\s+(?:la\s+|tu\s+)?suscripcion\s+a|\bboletin\b|отписаться|\bотпис(?:к|ат)|рассылк|退订|取消订阅|电子报|新闻通讯|每周精选")
+_RX_ACCOUNT = re.compile(_RX_ACCOUNT.pattern + "|" + _ACCOUNT_LINGUE)
+_RX_SECURITY = re.compile(_RX_SECURITY.pattern + "|" + _SECURITY_LINGUE)
+_RX_PURCHASE = re.compile(_RX_PURCHASE.pattern + "|" + _PURCHASE_LINGUE)
 
 
 def decode(value):
@@ -147,7 +194,7 @@ def flags_for(subject, list_unsub, list_id):
         f |= F_SECURITY
     if _RX_PURCHASE.search(s):
         f |= F_PURCHASE
-    if list_unsub or list_id:
+    if list_unsub or list_id or _RX_LIST.search(s):
         f |= F_LIST
     return f
 
@@ -219,7 +266,7 @@ CATEGORIES = {
 
 def nice_name(names, domain):
     """Nome leggibile: il nome mittente più usato, ripulito; altrimenti il dominio con la maiuscola."""
-    bad = re.compile(r"no.?reply|do.?not.?reply|notifications?|notifiche|newsletter|info|support|team|mailer",
+    bad = re.compile(r"no.?reply|do.?not.?reply|ne.?pas.?r[eé]pondre|no.?responder|уведомления|поддержка|рассылка|通知|客服|notifications?|notifiche|newsletter|info|support|team|mailer",
                      re.I)
     for n, _c in names:
         n = n.strip()
