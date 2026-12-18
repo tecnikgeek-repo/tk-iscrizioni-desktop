@@ -74,21 +74,58 @@ def _da_store():
     return da_store()
 
 
-def dati_store():
-    """Versione del Microsoft Store: la cartella «Dati» della versione scaricata dal sito, se c'è (chi passa allo
-    Store ritrova caselle, password cifrate, archivio e note), altrimenti la stessa che userebbe quella
-    (%LOCALAPPDATA%\\Programs\\tk-iscrizioni\\Dati). In AppData Windows lascia leggere al pacchetto i file veri e alla
-    prima modifica ne fa una copia privata: i dati della versione del sito restano intatti."""
+def dati_sito():
+    """Cartella «Dati» della versione scaricata dal sito, vuoto se su questo computer non c'è."""
+    candidate = []
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
-            loc = winreg.QueryValueEx(k, "InstallLocation")[0]
-        if loc and os.path.isdir(os.path.join(loc, "Dati")):
-            return os.path.join(loc, "Dati")
-    except OSError:
+            candidate.append(winreg.QueryValueEx(k, "InstallLocation")[0] or "")
+    except (ImportError, OSError):
         pass
-    base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
-    return os.path.join(base, "Programs", APP_TITLE, "Dati")
+    candidate.append(os.path.join(_locale(), "Programs", APP_TITLE))
+    for c in candidate:
+        if c and os.path.isfile(os.path.join(c, "Dati", "archivio.db")):
+            return os.path.join(c, "Dati")
+    return ""
+
+
+def _locale():
+    return os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+
+
+def dati_store():
+    """Versione del Microsoft Store: una cartella sua. Al primo avvio ci copia caselle, password cifrate, archivio e
+    impostazioni della versione scaricata dal sito, i cui file restano come sono. Non usa direttamente quelli: in
+    AppData Windows terrebbe l'archivio in una cartella e i suoi file di lavoro (-wal) in un'altra."""
+    mia = os.path.join(_locale(), "TecnikGeek", APP_TITLE, "Dati")
+    if not os.path.isfile(os.path.join(mia, "archivio.db")):
+        sito = dati_sito()
+        if sito:
+            copia_dati(sito, mia)
+    return mia
+
+
+def copia_dati(da, a):
+    """Copia i dati da una cartella all'altra. L'archivio per ultimo: se qualcosa va storto si riprova al prossimo avvio."""
+    import shutil
+    import sqlite3
+    from contextlib import closing
+    nuovo = os.path.join(a, "archivio.nuovo")
+    try:
+        os.makedirs(a, exist_ok=True)
+        for nome in ("impostazioni.json", "credenziali.json"):
+            if os.path.isfile(os.path.join(da, nome)):
+                shutil.copyfile(os.path.join(da, nome), os.path.join(a, nome))
+        if os.path.exists(nuovo):
+            os.remove(nuovo)
+        # copia di SQLite: giusta anche se il programma del sito è aperto o si era chiuso male
+        with closing(sqlite3.connect(os.path.join(da, "archivio.db"), timeout=20)) as v, closing(sqlite3.connect(nuovo)) as n:
+            v.backup(n)
+        os.replace(nuovo, os.path.join(a, "archivio.db"))
+        return True
+    except (OSError, sqlite3.Error):
+        return False
 
 
 def data_dir_vera():

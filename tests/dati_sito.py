@@ -15,5 +15,6 @@ if "--controlla" in sys.argv:  # dopo la disinstallazione dallo Store: tutto com
 else:
     Store().add_account("sito@esempio.it", "altro", "imap.esempio.it", 993, "password")
     vault.set_secret("sito@esempio.it", "pàssword del sito")
-    Settings().setValue("welcome_ok", True)
+    with open(Settings().path, "w", encoding="utf-8") as fh:  # la versione del sito non conosceva la lingua
+        fh.write('{"welcome_ok": true}')
     print(os.listdir(data_dir()))
