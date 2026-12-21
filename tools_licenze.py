@@ -115,8 +115,8 @@ def main(dest, piattaforma):
             "  Licenza: MIT/X11 (libx*-copyright.txt)",
             "  Sorgente: https://xcb.freedesktop.org/ e https://xkbcommon.org/",
             "",
-            "Su Linux le librerie Qt sono dentro il file AppImage: si estrae con",
-            "«tk-iscrizioni-….AppImage --appimage-extract» (cartella usr/lib/tk-iscrizioni/_internal).",
+            "Su Linux (pacchetto .deb) le librerie Qt sono nella cartella",
+            "/usr/lib/tk-iscrizioni/_internal del programma installato.",
         ]
     if piattaforma != "windows":
         righe += [
