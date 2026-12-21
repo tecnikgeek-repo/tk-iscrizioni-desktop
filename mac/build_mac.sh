@@ -22,6 +22,7 @@ QT_QPA_PLATFORM=offscreen python tests/test_ui_scan.py
 
 echo "== icona"
 python tools_make_icon.py --iconset
+QT_QPA_PLATFORM=offscreen python mac/margine_icona.py assets/tk-iscrizioni.iconset
 iconutil -c icns assets/tk-iscrizioni.iconset -o assets/tk-iscrizioni.icns
 
 echo "== app"
