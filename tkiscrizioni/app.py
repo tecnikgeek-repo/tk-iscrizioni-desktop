@@ -975,6 +975,21 @@ class BarreAnni(QWidget):
             p.drawText(QRectF(i * passo, h - 12, passo, 12), int(Qt.AlignmentFlag.AlignCenter), f"{anno % 100:02d}")
 
 
+def passa_allo_store(win):
+    """Solo la versione per Windows scaricata dal sito (installata o portatile): propone la versione dello Store."""
+    from tkiscrizioni.util import is_installed
+    if not IS_WIN or not is_installed():
+        return False
+    from tkiscrizioni import tk_passa_store
+    from tkiscrizioni.util import installata, togli_in_silenzio
+    if not tk_passa_store.da_proporre(win.settings):
+        return False
+    tk_passa_store.proponi(win, win.settings, nome="tk-iscrizioni", id_store="9P5V14NGQFP4", app_id="TkIscrizioni",
+                           colore=ACCENT, disinstalla=togli_in_silenzio, portatile=not installata(),
+                           prima_di_uscire=None)
+    return True
+
+
 # ---------------------------------------------------------------- finestra principale
 class MainWindow(QMainWindow):
     def __init__(self, settings, store):
@@ -998,8 +1013,11 @@ class MainWindow(QMainWindow):
 
     def avvia_rete(self):
         """Dopo il benvenuto (mai prima della risposta dell'utente): controllo aggiornamenti e, solo col
-        consenso, il segnale giornaliero delle statistiche."""
-        QTimer.singleShot(2500, lambda: self.check_updates(False))
+        consenso, il segnale giornaliero delle statistiche.
+        tk-iscrizioni è nel Microsoft Store: la copia scaricata dal sito propone di passarci (poi si toglie da sola);
+        senza passaggio da proporre, controllo aggiornamenti in sottofondo."""
+        if not passa_allo_store(self):
+            QTimer.singleShot(2500, lambda: self.check_updates(False))
         QTimer.singleShot(6000, self._avvia_licenza)
 
     def _avvia_licenza(self):

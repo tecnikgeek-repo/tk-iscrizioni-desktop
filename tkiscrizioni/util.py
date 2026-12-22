@@ -202,6 +202,53 @@ def _shell_folder(csidl):
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\tk-iscrizioni"
 
 
+def installata():
+    """True se questa copia è quella installata dal sito (voce in «App installate» che punta qui), False per la
+    copia portatile e per la versione di sviluppo. Solo Windows."""
+    if not IS_WIN or not is_installed():
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
+            loc = winreg.QueryValueEx(k, "InstallLocation")[0] or ""
+    except OSError:
+        return False
+    return bool(loc) and os.path.normcase(os.path.abspath(loc)) == os.path.normcase(os.path.dirname(APP_ROOT))
+
+
+def togli_in_silenzio():
+    """Passaggio al Microsoft Store (tk_passa_store): come «Disinstalla tk-iscrizioni.cmd», ma senza domande né
+    finestre. Toglie il programma (cartella «app»), i collegamenti e la voce in «App installate». Restano la cartella
+    «Dati» (archivio, caselle, password cifrate, impostazioni) e la licenza in %APPDATA%\\tk-iscrizioni: la versione
+    dello Store li riprende da lì. La cartella del programma resta quindi con dentro solo «Dati»."""
+    if not installata():
+        return
+    import subprocess
+    root = os.path.dirname(APP_ROOT)
+    for cartella in (_shell_folder(0x02), _shell_folder(0x10), root):  # menu Start, desktop, cartella del programma
+        for nome in (APP_TITLE, LEGACY_TITLE):
+            if cartella:
+                try:
+                    os.remove(os.path.join(cartella, nome + ".lnk"))
+                except OSError:
+                    pass
+    q = lambda p: f'"{p}"'
+    chiave = "HKCU\\" + UNINSTALL_KEY
+    # dopo la chiusura di questo processo; la voce in «App installate» si toglie per ultima e solo se il programma
+    # è andato via: nei primi secondi la versione dello Store la legge per trovare la cartella «Dati»
+    cmd = (f"ping 127.0.0.1 -n 11 >nul"
+           f" & rmdir /s /q {q(APP_ROOT)} 2>nul"
+           f" & rmdir /s /q {q(APP_ROOT + '.nuova')} 2>nul & rmdir /s /q {q(APP_ROOT + '.vecchia')} 2>nul"
+           f" & del /f /q {q(os.path.join(root, 'Disinstalla ' + APP_TITLE + '.cmd'))}"
+           f" {q(os.path.join(root, 'Disinstalla ' + LEGACY_TITLE + '.cmd'))} 2>nul"
+           f" & if not exist {q(APP_ROOT)} reg delete {q(chiave)} /f >nul 2>nul"
+           f" & rmdir {q(os.path.join(root, 'Dati'))} 2>nul & rmdir {q(root)} 2>nul")
+    # riga di comando intera (non una lista): da una lista Python passerebbe le virgolette come \" e cmd non
+    # riconoscerebbe i percorsi; con /s cmd toglie solo le virgolette esterne
+    subprocess.Popen(f'cmd.exe /d /s /c "{cmd}"', cwd=os.environ.get("TEMP", "C:\\"),
+                     creationflags=0x08000000 | 0x00000008, close_fds=True)
+
+
 def _rename_text_file(old, new, encoding):
     """Riscrive «old» come «new» con il nome nuovo nel testo, poi toglie «old»."""
     with open(old, "r", encoding=encoding, newline="") as fh:

@@ -219,5 +219,7 @@ def apply_update(path, relaunch=True, new_version=""):
         fh.write(WIN_SCRIPT)
     log = os.path.join(log_dir(), "aggiornamento.log")
     flags = 0x00000200 | 0x08000000  # CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
-    subprocess.Popen(["cmd.exe", "/c", script, path, APP_ROOT, "1" if relaunch else "0", log, new_version],
-                     cwd=download_dir(), creationflags=flags, close_fds=True)
+    # riga di comando intera (non una lista): con un percorso con spazi (utente «Mario Rossi») la lista dava più di
+    # due virgolette e cmd /c toglieva la prima e l'ultima, rompendo i percorsi; con /s toglie solo quelle esterne
+    args = " ".join(f'"{a}"' for a in (script, path, APP_ROOT, "1" if relaunch else "0", log, new_version))
+    subprocess.Popen(f'cmd.exe /d /s /c "{args}"', cwd=download_dir(), creationflags=flags, close_fds=True)
