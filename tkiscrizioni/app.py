@@ -125,6 +125,10 @@ QDialog#tk QPushButton#link {{ color:#c4b5fd; }}
 
 
 # ---------------------------------------------------------------- icone e grafica
+ICONA_NOME = "tk-iscrizioni"
+ICONA_DESCRIZIONE = "tk-iscrizioni - le tue iscrizioni via email"
+
+
 def ic(name, color="#ffffff", size=20):
     """Icone a tratto disegnate a mano (niente emoji)."""
     pm = QPixmap(size * 2, size * 2)
@@ -1769,7 +1773,9 @@ class MainWindow(QMainWindow):
     def ensure_shortcut(self):
         from tkiscrizioni.util import APP_ROOT
         import threading
-        if da_store():  # menu Start e icona li gestisce Windows col pacchetto
+        if da_store():  # menu Start lo gestisce Windows col pacchetto; l'icona sul desktop si crea al primo avvio
+            from tkiscrizioni import tk_icona_store
+            QTimer.singleShot(1800, lambda: tk_icona_store.primo_avvio(ICONA_NOME, ICONA_DESCRIZIONE))
             return
         if IS_LINUX and is_installed():
             # voce nel menu delle applicazioni con l'icona (si corregge da sola se l'AppImage è stato spostato)
@@ -1812,7 +1818,7 @@ class MainWindow(QMainWindow):
                                               "le email non vengono mai toccate."))],
             url_sorgente=URL_SORGENTE, cartella_licenze=cartella_licenze(),
             su_aggiornamenti=None if da_store() else lambda: self.check_updates(True),
-            su_icona_desktop=self._icona_desktop if IS_WIN and not da_store() else None,
+            su_icona_desktop=self._icona_desktop if IS_WIN else None,
             altrove=(T("C'è anche per Android e iPhone"), "https://pietrodefilippis.it/app/"), parent=self).exec()
 
     def act_language(self):
@@ -1841,6 +1847,15 @@ class MainWindow(QMainWindow):
         tk_info(self, APP_TITLE, lingua.in_lingua("La lingua cambia alla prossima apertura di tk-iscrizioni.", nuova))
 
     def _icona_desktop(self):
+        if da_store():
+            from tkiscrizioni import tk_icona_store
+            try:
+                tk_icona_store.crea(ICONA_NOME, ICONA_DESCRIZIONE)
+            except OSError:
+                tk_warn(self, APP_TITLE, T("Non riesco a creare l'icona sul Desktop: riprova, oppure apri il programma dal menu Start."))
+                return
+            tk_info(self, APP_TITLE, T("Icona creata sul Desktop."), "ok")
+            return
         try:
             path = create_desktop_shortcut()
         except Exception as exc:

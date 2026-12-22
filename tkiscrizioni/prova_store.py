@@ -27,6 +27,18 @@ def run(fase, cartella):
     prova("da_store", ms_store.da_store)
     prova("id_app", ms_store.id_app)
     prova("eseguibile", ms_store.eseguibile)
+
+    def icona_store():
+        """Dentro il pacchetto: identità presente e l'icona sul desktop si crea (poi si cancella)."""
+        from tkiscrizioni import tk_icona_store
+        if not tk_icona_store.id_app():
+            return False
+        percorso = tk_icona_store.crea("tk-iscrizioni-prova", "prova")
+        ok = os.path.isfile(percorso)
+        if ok:
+            os.remove(percorso)
+        return ok
+    prova("icona_store", icona_store)
     prova("cartella_dati", data_dir)
     prova("cartella_dati_vera", data_dir_vera)
     prova("lingua", lambda: f"{lingua.LINGUA} (scelta: {lingua.scelta()})")

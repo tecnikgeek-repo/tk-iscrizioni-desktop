@@ -95,7 +95,7 @@ jobs:
           Add-AppxPackage $m[1].FullName
           $b = Prova dopo
           $no = @()
-          $sempre = 'da_store','certificati','casella_della_versione_sito','password_della_versione_sito','chi_aveva_il_sito_resta_in_italiano','imap_tls','oauth_localhost','finestra'
+          $sempre = 'da_store','icona_store','certificati','casella_della_versione_sito','password_della_versione_sito','chi_aveva_il_sito_resta_in_italiano','imap_tls','oauth_localhost','finestra'
           foreach ($k in $sempre + 'scrive_dati') { if ($a.$k -ne $true) { $no += "prima: $k" } }
           foreach ($k in $sempre + 'dati_conservati') { if ($b.$k -ne $true) { $no += "dopo: $k" } }
           if (-not (Test-Path "$($b.cartella_dati_vera)\archivio.db")) { $no += "cartella dei dati mostrata inesistente: $($b.cartella_dati_vera)" }
